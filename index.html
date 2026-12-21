@@ -26,16 +26,17 @@ a{color:var(--rani)}
 .over img{width:100%}
 .hero-art{position:absolute;inset:0 0 auto 0;z-index:1;pointer-events:none}
 .hero-art img{width:100%}
-.cols{display:grid;grid-template-columns:11.711% .789% 73.158% .658% 13.684%}
+.cols{display:grid;grid-template-columns:11.1842% 1.7105% 72.3684% 1.7105% 13.0263%}
 .side{position:relative;background-repeat:no-repeat,repeat-y;background-size:100% auto,100% auto}
 .side::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12cqw;background:linear-gradient(rgba(243,211,203,0),var(--blush))}
-.side.l{background-image:url(img/side-l.webp),url(img/tile-l.webp);background-position:0 65.79cqw,0 163.82cqw}
-.side.r{background-image:url(img/side-r.webp),url(img/tile-r.webp);background-position:0 65.79cqw,0 163.82cqw}
-.gold{background:linear-gradient(90deg,#a7773f,#d8b574 45%,#c39a59)}
+.side.l{background-image:url(img/side-l.webp),url(img/tile-l.webp);background-position:0 65.79cqw,0 156.58cqw}
+.side.r{background-image:url(img/side-r.webp),url(img/tile-r.webp);background-position:0 65.79cqw,0 156.58cqw}
+.gold{background:url(img/line-l.webp) 0 0/100% auto repeat-y}
+.gold.r{background-image:url(img/line-r.webp)}
 .cols{background:var(--blush)}
 .center{background:linear-gradient(transparent 65.7cqw,var(--ivory) 65.7cqw);position:relative;z-index:2;padding:41.5cqw 0 0}
-.foot-art{position:relative;z-index:2;background:linear-gradient(90deg,var(--blush) 11.711%,#c39a59 11.711% 12.5%,var(--ivory) 12.5% 85.658%,#c39a59 85.658% 86.316%,var(--blush) 86.316%)}
-.foot-art img{width:100%;-webkit-mask-image:linear-gradient(transparent,#000 9%);mask-image:linear-gradient(transparent,#000 9%)}
+.foot-art{position:relative;z-index:2;background:var(--blush)}
+.foot-art img{width:100%;-webkit-mask-image:linear-gradient(transparent,#000 7%),linear-gradient(90deg,transparent 11.18%,#000 11.18% 86.97%,transparent 86.97%);mask-image:linear-gradient(transparent,#000 7%),linear-gradient(90deg,transparent 11.18%,#000 11.18% 86.97%,transparent 86.97%)}
 .inner{max-width:860px;margin:0 auto;padding:0 clamp(18px,4cqw,48px)}
 
 /* ---------- nav ---------- */
@@ -139,7 +140,7 @@ fieldset{border:0;margin:0;padding:0}
 
 /* ---------- vendors ---------- */
 .vendors{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
-.vendors .vendor{flex:0 1 calc(25% - 11px);min-width:min(170px,100%)}
+.vendors .vendor{flex:0 1 calc(33.333% - 10px);min-width:min(200px,100%)}
 .vendor{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .25s,box-shadow .25s}
 .vendor:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(120,30,60,.1)}
 .logo{width:92px;height:92px;border-radius:50%;border:1.5px dashed var(--gold2);display:grid;place-items:center;color:var(--gold);background:#fff;overflow:hidden}
@@ -201,7 +202,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
   <div class="hero-art"><img src="img/hero.webp" width="1520" height="1000" alt="Banana leaves and jasmine garlands framing Lord Ganesha on a pink lotus, with Sri Rama Jayam beneath" fetchpriority="high"></div>
   <div class="cols">
     <div class="side l" aria-hidden="true"></div>
-    <div class="gold" aria-hidden="true"></div>
+    <div class="gold l" aria-hidden="true"></div>
     <main class="center">
       <div class="inner">
 
@@ -337,12 +338,12 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
         </footer>
       </div>
     </main>
-    <div class="gold" aria-hidden="true"></div>
+    <div class="gold r" aria-hidden="true"></div>
     <div class="side r" aria-hidden="true"></div>
   </div>
-  <div class="over l" aria-hidden="true"><img src="img/over-l.webp" width="300" height="1490" alt=""></div>
-  <div class="over r" aria-hidden="true"><img src="img/over-r.webp" width="320" height="1490" alt=""></div>
-  <div class="foot-art"><img src="img/bottom.webp" width="1520" height="872" alt="Pink lotuses and lotus leaves" loading="lazy"></div>
+  <div class="over l" aria-hidden="true"><img src="img/over-l.webp" width="300" height="500" alt=""></div>
+  <div class="over r" aria-hidden="true"><img src="img/over-r.webp" width="320" height="500" alt=""></div>
+  <div class="foot-art"><img src="img/bottom.webp" width="1520" height="982" alt="Pink lotuses and lotus leaves" loading="lazy"></div>
 </div>
 <div class="petals" id="petals" aria-hidden="true"></div>
 
@@ -394,8 +395,7 @@ const VENDORS = [
   {role: 'Venue', name: '', url: '', logo: ''},
   {role: 'Catering', name: '', url: '', logo: ''},
   {role: 'Decor', name: '', url: '', logo: ''},
-  {role: 'Photography', name: '', url: '', logo: ''},
-  {role: 'Videography', name: '', url: '', logo: ''},
+  {role: 'Photography & videography', name: '', url: '', logo: ''},
   {role: 'Hair & makeup', name: '', url: '', logo: ''},
   {role: 'Mehendi', name: '', url: '', logo: ''}
 ];
