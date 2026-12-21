@@ -20,18 +20,22 @@ img{display:block;max-width:100%;height:auto}
 a{color:var(--rani)}
 
 /* ---------- the invitation frame ---------- */
-.frame{position:relative;max-width:1500px;margin:0 auto;container-type:inline-size;background:var(--blush);box-shadow:0 0 40px rgba(120,40,60,.18)}
+.frame{position:relative;container-type:inline-size;background:var(--blush)}
+.over{position:absolute;top:65.79cqw;z-index:3;pointer-events:none}
+.over.l{left:0;width:19.737cqw}.over.r{right:0;width:21.053cqw}
+.over img{width:100%}
 .hero-art{position:absolute;inset:0 0 auto 0;z-index:1;pointer-events:none}
 .hero-art img{width:100%}
 .cols{display:grid;grid-template-columns:11.711% .789% 73.158% .658% 13.684%}
-.side{background-repeat:no-repeat,repeat-y;background-size:100% auto,100% auto}
+.side{position:relative;background-repeat:no-repeat,repeat-y;background-size:100% auto,100% auto}
+.side::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12cqw;background:linear-gradient(rgba(243,211,203,0),var(--blush))}
 .side.l{background-image:url(img/side-l.webp),url(img/tile-l.webp);background-position:0 65.79cqw,0 163.82cqw}
 .side.r{background-image:url(img/side-r.webp),url(img/tile-r.webp);background-position:0 65.79cqw,0 163.82cqw}
 .gold{background:linear-gradient(90deg,#a7773f,#d8b574 45%,#c39a59)}
 .cols{background:var(--blush)}
 .center{background:linear-gradient(transparent 65.7cqw,var(--ivory) 65.7cqw);position:relative;z-index:2;padding:41.5cqw 0 0}
-.foot-art{position:relative;z-index:2}
-.foot-art img{width:100%}
+.foot-art{position:relative;z-index:2;background:linear-gradient(90deg,var(--blush) 11.711%,#c39a59 11.711% 12.5%,var(--ivory) 12.5% 85.658%,#c39a59 85.658% 86.316%,var(--blush) 86.316%)}
+.foot-art img{width:100%;-webkit-mask-image:linear-gradient(transparent,#000 9%);mask-image:linear-gradient(transparent,#000 9%)}
 .inner{max-width:860px;margin:0 auto;padding:0 clamp(18px,4cqw,48px)}
 
 /* ---------- nav ---------- */
@@ -50,7 +54,7 @@ h1{margin:0;color:var(--rani);font-size:clamp(34px,5.6cqw,64px);line-height:1.05
 .sub{color:var(--gold);font-weight:700;letter-spacing:.16em;margin:8px 0 22px;font-size:clamp(14px,1.6cqw,18px)}
 .of,.with,.parents{font-style:italic;margin:0;font-size:clamp(17px,1.7cqw,20px)}
 .name{font:clamp(66px,10cqw,128px)/1.05 Allura,cursive;color:var(--rani);margin:2px 0}
-.rings{width:min(330px,62%);margin:4px auto;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent)}
+.rings{width:min(360px,70%);margin:4px auto}
 .date{margin:28px auto 0;padding-top:20px;border-top:1px solid var(--gold2);max-width:460px}
 .date .day{color:var(--gold);letter-spacing:.2em;font-weight:700;font-size:15px}
 .date .big{color:var(--leaf);font-weight:700;font-size:clamp(32px,4.2cqw,46px);line-height:1.1;margin:4px 0}
@@ -134,7 +138,8 @@ fieldset{border:0;margin:0;padding:0}
 .thanks .btns{margin-top:18px}
 
 /* ---------- vendors ---------- */
-.vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:14px}
+.vendors{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.vendors .vendor{flex:0 1 calc(25% - 11px);min-width:min(170px,100%)}
 .vendor{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .25s,box-shadow .25s}
 .vendor:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(120,30,60,.1)}
 .logo{width:92px;height:92px;border-radius:50%;border:1.5px dashed var(--gold2);display:grid;place-items:center;color:var(--gold);background:#fff;overflow:hidden}
@@ -166,7 +171,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
 /* ---------- phones ---------- */
 @container (max-width:720px){
   .cols{grid-template-columns:0 0 100% 0 0;background:var(--ivory)}
-  .side,.gold{visibility:hidden}
+  .side,.gold,.over{display:none}
   .hero-art{overflow:hidden}
   .hero-art img{width:170%;max-width:none;margin-left:-35%;-webkit-mask-image:linear-gradient(#000 72%,transparent 97%);mask-image:linear-gradient(#000 72%,transparent 97%)}
   .center{padding-top:71cqw;background:none}
@@ -185,11 +190,11 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
 <body>
 <nav aria-label="Sections">
   <a class="mark" href="#top">S &amp; N</a>
+  <a class="cta" href="#rsvp">RSVP</a>
   <a href="#details">Details</a>
   <a href="#schedule">Schedule</a>
   <a href="#travel">Travel</a>
   <a href="#vendors">Vendors</a>
-  <a class="cta" href="#rsvp">RSVP</a>
 </nav>
 
 <div class="frame" id="top">
@@ -208,7 +213,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
           </div>
           <p class="of">of our beloved daughter</p>
           <p class="name">Savitha</p>
-          <img class="rings" src="img/rings.webp" width="420" height="154" alt="Two engraved gold rings, one with a solitaire diamond">
+          <img class="rings" src="img/rings.webp" width="456" height="156" alt="Two engraved gold rings, one with a solitaire diamond">
           <p class="with">with</p>
           <p class="name">Naveen</p>
           <p class="parents">Son of Mr. &amp; Mrs. Chintaiah</p>
@@ -307,7 +312,6 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
               <label class="check" for="f-text"><input type="checkbox" id="f-text" name="textOk" checked> Text me an RSVP confirmation and event-day reminders. Message and data rates may apply. Reply STOP to opt out.</label>
               <p class="preview" id="previewNote" hidden>Preview only: this copy of the page isn't connected to the Google Form yet, so nothing is sent.</p>
               <div class="btns" style="margin-top:4px"><button class="btn" type="submit" id="sendBtn">Send my RSVP</button></div>
-              <p class="fine">Your reply goes only to the hosts. The guest list is never shown on this site.</p>
             </form>
             <div class="thanks" id="thanks" hidden tabindex="-1">
               <svg class="lotus" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/><path d="M22 28C12 29 3 24 1 17c8-1 15 3 21 11Z"/><path d="M22 28c10 1 19-4 21-11-8-1-15 3-21 11Z"/></svg>
@@ -336,6 +340,8 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
     <div class="gold" aria-hidden="true"></div>
     <div class="side r" aria-hidden="true"></div>
   </div>
+  <div class="over l" aria-hidden="true"><img src="img/over-l.webp" width="300" height="1490" alt=""></div>
+  <div class="over r" aria-hidden="true"><img src="img/over-r.webp" width="320" height="1490" alt=""></div>
   <div class="foot-art"><img src="img/bottom.webp" width="1520" height="872" alt="Pink lotuses and lotus leaves" loading="lazy"></div>
 </div>
 <div class="petals" id="petals" aria-hidden="true"></div>
@@ -391,8 +397,7 @@ const VENDORS = [
   {role: 'Photography', name: '', url: '', logo: ''},
   {role: 'Videography', name: '', url: '', logo: ''},
   {role: 'Hair & makeup', name: '', url: '', logo: ''},
-  {role: 'Mehndi', name: '', url: '', logo: ''},
-  {role: 'Music & sound', name: '', url: '', logo: ''}
+  {role: 'Mehendi', name: '', url: '', logo: ''}
 ];
 /* ====================================================================== */
 
