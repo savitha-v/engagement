@@ -23,6 +23,7 @@ a{color:var(--rani)}
 .frame{position:relative;container-type:inline-size}
 .layout{--bw:min(100cqw,1060px)}
 .banner{position:absolute;top:0;left:0;right:0;z-index:2;pointer-events:none}
+.banner.over{z-index:5}
 .banner img{width:100%;-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent 99%);mask-image:linear-gradient(180deg,#000 78%,transparent 99%)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1060px) minmax(0,1fr);padding:calc(var(--bw) * .255) 0 0}
 .side{position:relative;z-index:1;margin-top:calc(var(--bw) * -.255)}
@@ -203,6 +204,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
 
 <div class="frame" id="top">
   <div class="banner"><img src="img/top.webp" width="2200" height="1227" alt="Banana leaves and jasmine garlands with pink lotuses" fetchpriority="high"></div>
+  <div class="banner over" aria-hidden="true"><img src="img/top-over.webp" width="2200" height="1227" alt=""></div>
   <div class="layout">
     <aside class="side l" aria-hidden="true"><div class="stick"><img src="img/side.webp" width="1100" height="1970" alt=""></div></aside>
     <main class="arch">
@@ -340,9 +342,9 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
           <p class="hosts">Mr. &amp; Mrs. Venkatesh</p>
           <p class="contact" id="contact">Questions? Call or text</p>
           <ul class="contacts">
-            <li><span>Venkatesh Boopathy</span> <a href="tel:+12566529512">256-652-9512</a></li>
-            <li><span>Subbulakshmi Sundarrajan</span> <a href="tel:+12565207042">256-520-7042</a></li>
-            <li><span>Savitha Venkatesh</span> <a href="tel:+12566525545">256-652-5545</a></li>
+            <li><span>Mr. Venkatesh</span> <a href="tel:+12566529512">256-652-9512</a></li>
+            <li><span>Mrs. Venkatesh</span> <a href="tel:+12565207042">256-520-7042</a></li>
+            <li><span>Ms. Savitha Venkatesh</span> <a href="tel:+12566525545">256-652-5545</a></li>
           </ul>
         </footer>
       </div>
