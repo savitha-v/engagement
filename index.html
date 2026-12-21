@@ -10,33 +10,29 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Allura&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--blush:#f3d3cb;--ivory:#f6ede6;--paper:#fffaf6;--rani:#b0135e;--rani2:#8c0d4a;--gold:#9a7a2c;--gold2:#c9a75a;--leaf:#1f4d2e;--ink:#2b2321;--soft:#6b5a55;--line:#e6d2b8}
+:root{color-scheme:light;--blush:#f6d3cb;--ivory:#f6ede6;--paper:#fffaf6;--rani:#b0135e;--rani2:#8c0d4a;--gold:#9a7a2c;--gold2:#c9a75a;--leaf:#1f4d2e;--ink:#2b2321;--soft:#6b5a55;--line:#e6d2b8}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:80px}
 body{margin:0;color:var(--ink);font:17px/1.6 "Libre Caslon Text",Georgia,serif;overflow-x:clip;
-  background:var(--blush) url(img/tile-l.webp) 0 0/180px auto repeat}
+  background:var(--blush)}
 img{display:block;max-width:100%;height:auto}
 a{color:var(--rani)}
 
 /* ---------- the invitation frame ---------- */
-.frame{position:relative;container-type:inline-size;background:var(--blush)}
-.over{position:absolute;top:65.79cqw;z-index:3;pointer-events:none}
-.over.l{left:0;width:19.737cqw}.over.r{right:0;width:21.053cqw}
-.over img{width:100%}
-.hero-art{position:absolute;inset:0 0 auto 0;z-index:1;pointer-events:none}
-.hero-art img{width:100%}
-.cols{display:grid;grid-template-columns:11.1842% 1.7105% 72.3684% 1.7105% 13.0263%}
-.side{position:relative;background-repeat:no-repeat,repeat-y;background-size:100% auto,100% auto}
-.side::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12cqw;background:linear-gradient(rgba(243,211,203,0),var(--blush))}
-.side.l{background-image:url(img/side-l.webp),url(img/tile-l.webp);background-position:0 65.79cqw,0 156.58cqw}
-.side.r{background-image:url(img/side-r.webp),url(img/tile-r.webp);background-position:0 65.79cqw,0 156.58cqw}
-.gold{background:url(img/line-l.webp) 0 0/100% auto repeat-y}
-.gold.r{background-image:url(img/line-r.webp)}
-.cols{background:var(--blush)}
-.center{background:linear-gradient(transparent 65.7cqw,var(--ivory) 65.7cqw);position:relative;z-index:2;padding:41.5cqw 0 0}
-.foot-art{position:relative;z-index:2;background:var(--blush)}
-.foot-art img{width:100%;-webkit-mask-image:linear-gradient(transparent,#000 7%),linear-gradient(90deg,transparent 11.18%,#000 11.18% 86.97%,transparent 86.97%);mask-image:linear-gradient(transparent,#000 7%),linear-gradient(90deg,transparent 11.18%,#000 11.18% 86.97%,transparent 86.97%)}
+.frame{position:relative;container-type:inline-size}
+.banner{position:absolute;top:0;left:0;right:0;z-index:2;pointer-events:none}
+.banner img{width:100%;-webkit-mask-image:linear-gradient(#000 70%,transparent 99%);mask-image:linear-gradient(#000 70%,transparent 99%)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1060px) minmax(0,1fr);padding:25.5cqw 0 0}
+.side{position:relative;z-index:1;padding-top:22cqw}
+.stick{position:sticky;top:0;height:100vh;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%);mask-image:linear-gradient(transparent,#000 14%)}
+.stick img{height:100%;width:auto;max-width:none;position:absolute;top:0}
+.side.l .stick img{left:0}
+.side.r .stick img{right:0;transform:scaleX(-1)}
+.arch{position:relative;z-index:3;background:var(--ivory);border:3px solid #c9a35c;border-bottom:0;border-radius:530px 530px 0 0/380px 380px 0 0;box-shadow:0 0 0 1px rgba(255,255,255,.5) inset,0 14px 40px rgba(120,30,60,.14);padding:48px 0 0;margin-bottom:0}
+.arch::after{content:"";position:absolute;left:-3px;right:-3px;bottom:0;height:3px;background:#c9a35c}
+.ganesha{width:clamp(110px,11cqw,150px);margin:0 auto 6px}
+.end{height:70px}
 .inner{max-width:860px;margin:0 auto;padding:0 clamp(18px,4cqw,48px)}
 
 /* ---------- nav ---------- */
@@ -50,6 +46,7 @@ nav a.cta:hover{background:var(--rani2)}
 
 /* ---------- hero text ---------- */
 .hero{text-align:center;padding-bottom:30px}
+.kicker{color:var(--gold);font-weight:700;letter-spacing:.2em;font-size:clamp(16px,1.6cqw,20px);margin:0 0 16px}
 .lead{font-style:italic;font-size:clamp(17px,2.2cqw,21px);margin:0 auto 16px;max-width:30em}
 h1{margin:0;color:var(--rani);font-size:clamp(34px,5.6cqw,64px);line-height:1.05;letter-spacing:.06em}
 .sub{color:var(--gold);font-weight:700;letter-spacing:.16em;margin:8px 0 22px;font-size:clamp(14px,1.6cqw,18px)}
@@ -171,14 +168,12 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
 
 /* ---------- phones ---------- */
 @container (max-width:720px){
-  .cols{grid-template-columns:100%;background:var(--ivory)}
-  .side,.gold,.over{display:none}
-  .hero-art{overflow:hidden}
-  .hero-art img{width:170%;max-width:none;margin-left:-35%;-webkit-mask-image:linear-gradient(#000 72%,transparent 97%);mask-image:linear-gradient(#000 72%,transparent 97%)}
-  .center{padding-top:71cqw;background:none}
+  .layout{grid-template-columns:minmax(0,1fr);padding:30cqw 10px 0}
+  .side{display:none}
+  .arch{border-radius:50% 50% 0 0/150px 150px 0 0;padding-top:36px}
+  .hero .top{max-width:none}
   h1{font-size:7.4cqw;letter-spacing:.03em}
   .count span{letter-spacing:.04em}
-  .foot-art img{-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
   .timeline::before{left:12px}
   .timeline li{grid-template-columns:1fr;gap:0;padding-left:40px}
   .timeline li::after{left:6px}
@@ -199,14 +194,15 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
 </nav>
 
 <div class="frame" id="top">
-  <div class="hero-art"><img src="img/hero.webp" width="1520" height="1000" alt="Banana leaves and jasmine garlands framing Lord Ganesha on a pink lotus, with Sri Rama Jayam beneath" fetchpriority="high"></div>
-  <div class="cols">
-    <div class="side l" aria-hidden="true"></div>
-    <div class="gold l" aria-hidden="true"></div>
-    <main class="center">
+  <div class="banner"><img src="img/top.webp" width="2200" height="1227" alt="Banana leaves and jasmine garlands with pink lotuses" fetchpriority="high"></div>
+  <div class="layout">
+    <aside class="side l" aria-hidden="true"><div class="stick"><img src="img/side.webp" width="1100" height="1970" alt=""></div></aside>
+    <main class="arch">
       <div class="inner">
 
         <header class="hero">
+          <img class="ganesha" src="img/ganesha.webp" width="180" height="275" alt="Lord Ganesha seated on a pink lotus">
+          <p class="kicker">SRI RAMA JAYAM</p>
           <div class="top">
             <p class="lead">With the grace of God and the blessings of our family and friends, we joyfully invite you to the</p>
             <h1>NISCHITARTHAM</h1>
@@ -337,13 +333,10 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
           <p class="contact" id="contact">Questions? Contact details coming soon.</p>
         </footer>
       </div>
+      <div class="end"></div>
     </main>
-    <div class="gold r" aria-hidden="true"></div>
-    <div class="side r" aria-hidden="true"></div>
+    <aside class="side r" aria-hidden="true"><div class="stick"><img src="img/side.webp" width="1100" height="1970" alt=""></div></aside>
   </div>
-  <div class="over l" aria-hidden="true"><img src="img/over-l.webp" width="300" height="500" alt=""></div>
-  <div class="over r" aria-hidden="true"><img src="img/over-r.webp" width="320" height="500" alt=""></div>
-  <div class="foot-art"><img src="img/bottom.webp" width="1520" height="982" alt="Pink lotuses and lotus leaves" loading="lazy"></div>
 </div>
 <div class="petals" id="petals" aria-hidden="true"></div>
 
