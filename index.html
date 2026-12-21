@@ -21,9 +21,9 @@ a{color:var(--rani)}
 
 /* ---------- the invitation frame ---------- */
 .frame{position:relative;container-type:inline-size}
-.layout,.banner{--bw:min(100cqw,1060px)}
-.banner{position:absolute;top:0;left:50%;width:var(--bw);transform:translateX(-50%);z-index:2;pointer-events:none}
-.banner img{width:100%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.layout{--bw:min(100cqw,1060px)}
+.banner{position:absolute;top:0;left:0;right:0;z-index:2;pointer-events:none}
+.banner img{width:100%;-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent 99%);mask-image:linear-gradient(180deg,#000 78%,transparent 99%)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1060px) minmax(0,1fr);padding:calc(var(--bw) * .255) 0 0}
 .side{position:relative;z-index:1;margin-top:calc(var(--bw) * -.255)}
 .stick{position:sticky;top:0;height:100vh;overflow:hidden}
@@ -173,7 +173,6 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
 @container (max-width:720px){
   .layout{grid-template-columns:minmax(0,1fr);padding:30cqw 10px 0}
   .side{display:none}
-  .banner img{-webkit-mask-image:none;mask-image:none}
   .arch{border-radius:50% 50% 0 0/150px 150px 0 0;padding-top:36px}
   .hero .top{max-width:none}
   .vendors .vendor{flex-basis:calc(50% - 7px);min-width:0}
@@ -474,7 +473,7 @@ document.querySelectorAll('.reveal').forEach(el => io ? io.observe(el) : el.clas
 /* menu sits below the top lotus, side garlands appear once the banner scrolls away */
 const nav = document.querySelector('nav'), root = document.documentElement;
 const onScroll = () => {
-  const bw = Math.min(document.querySelector('.frame').clientWidth, 1060);
+  const bw = document.querySelector('.frame').clientWidth;
   root.style.setProperty('--navtop', Math.max(12, bw * 0.11 - scrollY) + 'px');
 };
 addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', onScroll); onScroll();
