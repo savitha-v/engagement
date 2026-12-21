@@ -153,7 +153,11 @@ fieldset{border:0;margin:0;padding:0}
 footer{text-align:center;padding:70px 0 0}
 footer .regards{font-style:italic;margin:0;font-size:19px}
 footer .hosts{color:var(--leaf);font-weight:700;font-size:clamp(24px,3cqw,32px);margin:4px 0 10px}
-footer .contact{color:var(--soft);font-size:15px;margin:0}
+footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
+.contacts{list-style:none;padding:0;margin:0;font-size:15px;line-height:1.8}
+.contacts span{color:var(--leaf);font-weight:600}
+.contacts a{color:var(--rani);text-decoration:none;white-space:nowrap}
+.contacts a:hover{text-decoration:underline}
 
 /* ---------- motion ---------- */
 .js .reveal{opacity:0;transform:translateY(22px);transition:opacity .9s ease,transform .9s ease}
@@ -334,7 +338,12 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
         <footer class="reveal">
           <p class="regards">With warm regards,</p>
           <p class="hosts">Mr. &amp; Mrs. Venkatesh</p>
-          <p class="contact" id="contact">Questions? Contact details coming soon.</p>
+          <p class="contact" id="contact">Questions? Call or text</p>
+          <ul class="contacts">
+            <li><span>Venkatesh Boopathy</span> <a href="tel:+12566529512">256-652-9512</a></li>
+            <li><span>Subbulakshmi Sundarrajan</span> <a href="tel:+12565207042">256-520-7042</a></li>
+            <li><span>Savitha Venkatesh</span> <a href="tel:+12566525545">256-652-5545</a></li>
+          </ul>
         </footer>
       </div>
       <div class="end"></div>
