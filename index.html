@@ -22,23 +22,23 @@ a{color:var(--rani)}
 /* ---------- the invitation frame ---------- */
 .frame{position:relative;container-type:inline-size}
 .banner{position:absolute;top:0;left:0;right:0;z-index:2;pointer-events:none}
-.banner img{width:100%;-webkit-mask-image:linear-gradient(#000 70%,transparent 99%);mask-image:linear-gradient(#000 70%,transparent 99%)}
+.banner img{width:100%}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1060px) minmax(0,1fr);padding:25.5cqw 0 0}
-.side{position:relative;z-index:1;padding-top:22cqw}
-.stick{position:sticky;top:0;height:100vh;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%);mask-image:linear-gradient(transparent,#000 14%)}
+.side{position:relative;z-index:1}
+.stick{position:sticky;top:0;height:100vh;overflow:hidden;opacity:var(--sideop,0)}
 .stick img{height:100%;width:auto;max-width:none;position:absolute;top:0}
 .side.l .stick img{left:0}
 .side.r .stick img{right:0;transform:scaleX(-1)}
 .arch{position:relative;z-index:3;background:var(--ivory);border:3px solid #c9a35c;border-bottom:0;border-radius:530px 530px 0 0/380px 380px 0 0;box-shadow:0 0 0 1px rgba(255,255,255,.5) inset,0 14px 40px rgba(120,30,60,.14);padding:48px 0 0;margin-bottom:0}
 .arch::after{content:"";position:absolute;left:-3px;right:-3px;bottom:0;height:3px;background:#c9a35c}
-.ganesha{width:clamp(110px,11cqw,150px);margin:0 auto 6px}
+.ganesha{width:clamp(150px,16cqw,220px);margin:0 auto 8px}
 .end{height:calc(70px + 13cqw)}
 .lotus-row{position:relative;z-index:4;margin-top:-17cqw;pointer-events:none}
 .lotus-row img{width:100%}
 .inner{max-width:860px;margin:0 auto;padding:0 clamp(18px,4cqw,48px)}
 
 /* ---------- nav ---------- */
-nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(255,250,246,.92);backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(120,30,60,.16);border:1px solid var(--line);max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+nav{position:fixed;top:var(--navtop,12px);left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(255,250,246,.92);backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(120,30,60,.16);border:1px solid var(--line);max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
 nav a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 13px;color:var(--leaf);text-decoration:none;font-size:15px;border-radius:999px;white-space:nowrap}
 nav a:hover{background:#fbe7ef}
 nav a.mark{font:28px/1 Allura,cursive;color:var(--rani);padding:0 12px 0 14px}
@@ -49,7 +49,7 @@ nav a.cta:hover{background:var(--rani2)}
 /* ---------- hero text ---------- */
 .hero{text-align:center;padding-bottom:30px}
 .kicker{color:var(--gold);font-weight:700;letter-spacing:.2em;font-size:clamp(16px,1.6cqw,20px);margin:0 0 16px}
-.lead{font-style:italic;font-size:clamp(17px,2.2cqw,21px);margin:0 auto 16px;max-width:30em}
+.lead{font-style:italic;font-size:clamp(17px,2cqw,22px);margin:0 auto 16px;text-wrap:balance}
 h1{margin:0;color:var(--rani);font-size:clamp(34px,5.6cqw,64px);line-height:1.05;letter-spacing:.06em}
 .sub{color:var(--gold);font-weight:700;letter-spacing:.16em;margin:8px 0 22px;font-size:clamp(14px,1.6cqw,18px)}
 .of,.with,.parents{font-style:italic;margin:0;font-size:clamp(17px,1.7cqw,20px)}
@@ -207,7 +207,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0}
           <img class="ganesha" src="img/ganesha.webp" width="180" height="275" alt="Lord Ganesha seated on a pink lotus">
           <p class="kicker">SRI RAMA JAYAM</p>
           <div class="top">
-            <p class="lead">With the grace of God and the blessings of our family and friends, we joyfully invite you to the</p>
+            <p class="lead">With the grace of God and the blessings of our family and friends,<br>we joyfully invite you to the</p>
             <h1>NISCHITARTHAM</h1>
             <p class="sub">ENGAGEMENT CEREMONY</p>
           </div>
@@ -468,6 +468,15 @@ const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.
   if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
 }), {rootMargin: '0px 0px -8% 0px'}) : null;
 document.querySelectorAll('.reveal').forEach(el => io ? io.observe(el) : el.classList.add('in'));
+
+/* menu sits below the top lotus, side garlands appear once the banner scrolls away */
+const nav = document.querySelector('nav'), root = document.documentElement;
+const onScroll = () => {
+  const bh = innerWidth * 1227 / 2200;
+  root.style.setProperty('--navtop', Math.max(12, innerWidth * 0.11 - scrollY) + 'px');
+  root.style.setProperty('--sideop', Math.min(1, Math.max(0, (scrollY - bh * 0.92) / (innerHeight * 0.25))).toFixed(3));
+};
+addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', onScroll); onScroll();
 
 /* falling petals */
 const PINKS = [['#f7a8c4','#d9336f'],['#fbd0dd','#e46a95'],['#f59bbb','#b0135e'],['#fde3ea','#f08db0']];
