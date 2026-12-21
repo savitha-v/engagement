@@ -4,197 +4,341 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Savitha &amp; Naveen Nischitartham</title>
-<meta name="claude:search" content="An engagement ceremony website in blush, ivory and rani pink with banana leaves, jasmine garlands and pink lotuses. Guests read the date, time, venue and dress code, send an RSVP through a form, and see the vendors who helped. It resembles a wedding invitation website or RSVP page.">
+<meta name="claude:search" content="An engagement ceremony website laid out like the printed invitation: an ivory arch framed by banana leaves, jasmine garlands and pink lotuses, with gently falling petals. Guests see a countdown, the details, a schedule, travel and hotel notes, send an RSVP and see the vendors. It resembles a wedding invitation website or RSVP page.">
 <meta name="description" content="Nischitartham (engagement ceremony) of Savitha and Naveen, Sunday, April 11, 2027. Details and RSVP.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Allura&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--blush:#f4d6cf;--ivory:#f8f1ea;--paper:#fffaf5;--rani:#b0135e;--rani2:#8c0d4a;--gold:#9a7a2c;--gold2:#c9a75a;--leaf:#1f4d2e;--ink:#2b2321;--soft:#6b5a55;--line:#e3cfb4}
+:root{color-scheme:light;--blush:#f3d3cb;--ivory:#f6ede6;--paper:#fffaf6;--rani:#b0135e;--rani2:#8c0d4a;--gold:#9a7a2c;--gold2:#c9a75a;--leaf:#1f4d2e;--ink:#2b2321;--soft:#6b5a55;--line:#e6d2b8}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:64px}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--blush);color:var(--ink);font:17px/1.6 "Libre Caslon Text",Georgia,serif;overflow-x:clip}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;color:var(--ink);font:17px/1.6 "Libre Caslon Text",Georgia,serif;overflow-x:clip;
+  background:var(--blush) url(img/tile-l.webp) 0 0/180px auto repeat}
 img{display:block;max-width:100%;height:auto}
 a{color:var(--rani)}
-.page{max-width:880px;margin:0 auto;background:var(--ivory);box-shadow:0 0 0 1px var(--gold2),0 0 60px rgba(140,13,74,.12)}
-nav{position:sticky;top:0;z-index:5;background:rgba(248,241,234,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:8px 20px}
-nav .mark{font:32px/1 Allura,cursive;color:var(--rani);text-decoration:none}
-nav ul{list-style:none;margin:0;padding:0;display:flex;gap:4px}
-nav ul a{display:inline-block;padding:10px 12px;color:var(--leaf);text-decoration:none;font-size:15px;border-radius:999px}
-nav ul a:hover,nav ul a:focus-visible{background:var(--blush)}
-nav ul a.cta{background:var(--rani);color:#fff}
-nav ul a.cta:hover{background:var(--rani2)}
-.hero-art{position:relative}
-.hero-art img{width:100%;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
-.hero{text-align:center;padding:0 24px 48px;margin-top:-8px}
-.kicker{color:var(--gold);font-weight:700;letter-spacing:.18em;font-size:15px;margin:0 0 14px}
-.lead{font-style:italic;font-size:clamp(17px,2.4vw,20px);margin:0 auto 18px;max-width:34em}
-h1{margin:0;color:var(--rani);font-size:clamp(34px,6.5vw,52px);line-height:1.05;letter-spacing:.06em}
-.sub{color:var(--gold);font-weight:700;letter-spacing:.14em;margin:8px 0 22px;font-size:clamp(14px,2vw,17px)}
-.of{font-style:italic;margin:0}
-.name{font:clamp(64px,13vw,104px)/1.05 Allura,cursive;color:var(--rani);margin:4px 0}
-.rings{width:min(300px,70%);margin:6px auto;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%)}
-.with{font-style:italic;margin:0}
-.parents{font-style:italic;margin:6px 0 0}
-.date{margin:30px auto 0;padding-top:22px;border-top:1px solid var(--gold2);max-width:440px}
+
+/* ---------- the invitation frame ---------- */
+.frame{position:relative;max-width:1500px;margin:0 auto;container-type:inline-size;background:var(--blush);box-shadow:0 0 40px rgba(120,40,60,.18)}
+.hero-art{position:absolute;inset:0 0 auto 0;z-index:1;pointer-events:none}
+.hero-art img{width:100%}
+.cols{display:grid;grid-template-columns:11.711% .789% 73.158% .658% 13.684%}
+.side{background-repeat:no-repeat,repeat-y;background-size:100% auto,100% auto}
+.side.l{background-image:url(img/side-l.webp),url(img/tile-l.webp);background-position:0 65.79cqw,0 163.82cqw}
+.side.r{background-image:url(img/side-r.webp),url(img/tile-r.webp);background-position:0 65.79cqw,0 163.82cqw}
+.gold{background:linear-gradient(90deg,#a7773f,#d8b574 45%,#c39a59)}
+.cols{background:var(--blush)}
+.center{background:linear-gradient(transparent 65.7cqw,var(--ivory) 65.7cqw);position:relative;z-index:2;padding:41.5cqw 0 0}
+.foot-art{position:relative;z-index:2}
+.foot-art img{width:100%}
+.inner{max-width:860px;margin:0 auto;padding:0 clamp(18px,4cqw,48px)}
+
+/* ---------- nav ---------- */
+nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(255,250,246,.92);backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(120,30,60,.16);border:1px solid var(--line);max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 13px;color:var(--leaf);text-decoration:none;font-size:15px;border-radius:999px;white-space:nowrap}
+nav a:hover{background:#fbe7ef}
+nav a.mark{font:28px/1 Allura,cursive;color:var(--rani);padding:0 12px 0 14px}
+nav a.cta{background:var(--rani);color:#fff}
+nav a.cta:hover{background:var(--rani2)}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+
+/* ---------- hero text ---------- */
+.hero{text-align:center;padding-bottom:30px}
+.lead{font-style:italic;font-size:clamp(17px,2.2cqw,21px);margin:0 auto 16px;max-width:30em}
+h1{margin:0;color:var(--rani);font-size:clamp(34px,5.6cqw,64px);line-height:1.05;letter-spacing:.06em}
+.sub{color:var(--gold);font-weight:700;letter-spacing:.16em;margin:8px 0 22px;font-size:clamp(14px,1.6cqw,18px)}
+.of,.with,.parents{font-style:italic;margin:0;font-size:clamp(17px,1.7cqw,20px)}
+.name{font:clamp(66px,10cqw,128px)/1.05 Allura,cursive;color:var(--rani);margin:2px 0}
+.rings{width:min(330px,62%);margin:4px auto;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent)}
+.date{margin:28px auto 0;padding-top:20px;border-top:1px solid var(--gold2);max-width:460px}
 .date .day{color:var(--gold);letter-spacing:.2em;font-weight:700;font-size:15px}
-.date .big{color:var(--leaf);font-weight:700;font-size:clamp(30px,5vw,40px);line-height:1.1;margin:4px 0}
+.date .big{color:var(--leaf);font-weight:700;font-size:clamp(32px,4.2cqw,46px);line-height:1.1;margin:4px 0}
 .date .time{font-weight:700}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 28px;border-radius:999px;border:0;background:var(--rani);color:#fff;font:700 17px "Libre Caslon Text",Georgia,serif;text-decoration:none;cursor:pointer;margin-top:26px}
-.btn:hover{background:var(--rani2)}
-.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
-section{padding:56px clamp(20px,5vw,56px);border-top:1px solid var(--line)}
-h2{font-size:clamp(30px,5vw,40px);line-height:1.1;color:var(--rani);margin:0 0 6px;text-align:center;font-weight:400}
-h2 + .note{text-align:center;color:var(--soft);font-style:italic;margin:0 auto 32px;max-width:36em}
-.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px}
-.card h3{margin:0 0 6px;color:var(--gold);font-size:15px;letter-spacing:.12em}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 26px;border-radius:999px;border:0;background:var(--rani);color:#fff;font:700 17px "Libre Caslon Text",Georgia,serif;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.btn:hover{background:var(--rani2);transform:translateY(-1px)}
+.btn.ghost{background:transparent;color:var(--rani);border:1.5px solid var(--rani)}
+.btn.ghost:hover{background:#fbe7ef}
+.cal{position:relative}
+.cal-menu{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;min-width:210px;box-shadow:0 10px 30px rgba(120,30,60,.18);z-index:5}
+.cal-menu a{padding:10px 14px;border-radius:10px;text-decoration:none;color:var(--leaf);text-align:left}
+.cal-menu a:hover{background:#fbe7ef}
+
+/* ---------- countdown ---------- */
+.count{margin:34px auto 0;background:var(--rani);color:#fff;border-radius:22px;padding:22px 16px 18px;text-align:center;position:relative;overflow:hidden;box-shadow:0 10px 30px rgba(176,19,94,.25)}
+.count::before{content:"";position:absolute;inset:6px;border:1px solid rgba(255,230,200,.45);border-radius:17px;pointer-events:none}
+.count p{margin:0 0 10px;font-style:italic;font-size:18px;color:#ffe6ef}
+.count .units{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:560px;margin:0 auto}
+.count b{display:block;font-size:clamp(34px,6cqw,58px);line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.count span{font-size:13px;letter-spacing:.14em;color:#f6d7a8}
+
+/* ---------- sections ---------- */
+section{padding:64px 0 8px}
+.orn{display:flex;align-items:center;justify-content:center;gap:14px;color:var(--gold2);margin-bottom:10px}
+.orn::before,.orn::after{content:"";height:1px;width:min(120px,22%);background:linear-gradient(90deg,transparent,var(--gold2))}
+.orn::after{transform:scaleX(-1)}
+h2{font:clamp(48px,6.5cqw,72px)/1 Allura,cursive;color:var(--rani);margin:0 0 6px;text-align:center;font-weight:400}
+.note{text-align:center;color:var(--soft);font-style:italic;margin:0 auto 30px;max-width:36em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;gap:16px;align-items:flex-start;transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(120,30,60,.1)}
+.ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#fbe7ef;color:var(--rani)}
+.card h3{margin:0 0 4px;color:var(--gold);font-size:14px;letter-spacing:.12em}
 .card p{margin:0}
-.card .v{color:var(--leaf);font-weight:700;font-size:20px;line-height:1.3}
+.card .v{color:var(--leaf);font-weight:700;font-size:19px;line-height:1.3}
 .card .i{color:var(--rani);font-style:italic;font-size:19px}
 .tbd{color:var(--soft);font-style:italic}
-.gift{margin:22px auto 0;max-width:560px;text-align:center;font-style:italic}
+.gift{margin:26px auto 0;max-width:560px;text-align:center;font-style:italic}
 .gift b{display:block;font-style:normal;color:var(--rani);letter-spacing:.12em;font-size:14px;margin-top:4px}
-#rsvp{background:var(--paper)}
-form{max-width:620px;margin:0 auto;display:grid;gap:18px}
+
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:6px}
+.about div{background:var(--paper);border-radius:16px;padding:20px 22px;border-top:3px solid var(--rani)}
+.about h3{margin:0 0 6px;color:var(--leaf);font-size:18px}
+.about p{margin:0;font-size:16px}
+
+.timeline{list-style:none;margin:0 auto;padding:0;max-width:640px;position:relative}
+.timeline::before{content:"";position:absolute;left:96px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--gold2),var(--rani))}
+.timeline li{display:grid;grid-template-columns:80px 1fr;gap:40px;padding:12px 0;position:relative}
+.timeline li::after{content:"";position:absolute;left:90px;top:20px;width:14px;height:14px;border-radius:50%;background:var(--ivory);border:3px solid var(--rani)}
+.timeline .t{text-align:right;color:var(--gold);font-weight:700;font-size:15px;padding-top:3px}
+.timeline h3{margin:0;color:var(--leaf);font-size:19px}
+.timeline p{margin:2px 0 0;color:var(--soft);font-size:16px}
+
+/* ---------- rsvp ---------- */
+.rsvp-box{background:var(--paper);border:1px solid var(--gold2);border-radius:24px;padding:clamp(22px,4cqw,40px);box-shadow:0 14px 40px rgba(120,30,60,.08)}
+form{display:grid;gap:18px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:18px}
 label,legend{display:block;font-weight:700;color:var(--leaf);font-size:16px;margin-bottom:6px}
 label small,legend small{font-weight:400;color:var(--soft)}
-input,select,textarea{width:100%;font:16px/1.4 "Libre Caslon Text",Georgia,serif;color:var(--ink);background:#fff;border:1px solid #d9c3a6;border-radius:10px;padding:12px 14px;min-height:48px}
-textarea{min-height:96px;resize:vertical}
+input,select,textarea{width:100%;font:16px/1.4 "Libre Caslon Text",Georgia,serif;color:var(--ink);background:#fff;border:1px solid #dcc6a9;border-radius:12px;padding:12px 14px;min-height:48px;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--rani);box-shadow:0 0 0 3px rgba(176,19,94,.15);outline:none}
+textarea{min-height:90px;resize:vertical}
 fieldset{border:0;margin:0;padding:0}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
-.choice{position:relative}
+.choice{position:relative;margin:0}
 .choice input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}
-.choice span{display:flex;align-items:center;justify-content:center;min-height:56px;padding:10px 16px;border:1.5px solid #d9c3a6;border-radius:12px;background:#fff;text-align:center;font-weight:700;color:var(--soft)}
-.choice input:checked + span{border-color:var(--rani);background:#fbe7ef;color:var(--rani2)}
+.choice span{display:flex;align-items:center;justify-content:center;gap:8px;min-height:60px;padding:10px 16px;border:1.5px solid #dcc6a9;border-radius:14px;background:#fff;text-align:center;font-weight:700;color:var(--soft);transition:all .2s}
+.choice input:checked + span{border-color:var(--rani);background:#fbe7ef;color:var(--rani2);box-shadow:0 6px 16px rgba(176,19,94,.15)}
 .choice input:focus-visible + span{outline:3px solid var(--gold2);outline-offset:2px}
 .check{display:flex;gap:12px;align-items:flex-start;font-weight:400;color:var(--ink);font-size:15px}
 .check input{width:22px;height:22px;min-height:0;margin-top:2px;flex:none;accent-color:var(--rani)}
-.err{color:#a1122f;font-size:15px;margin:4px 0 0;min-height:0}
+.err{color:#a1122f;font-size:15px;margin:4px 0 0}
+.err:empty{display:none}
 .fine{font-size:14px;color:var(--soft);text-align:center;margin:0}
-.thanks{max-width:560px;margin:0 auto;text-align:center;background:#fff;border:1px solid var(--gold2);border-radius:18px;padding:32px 24px}
-.thanks h3{font:56px/1 Allura,cursive;color:var(--rani);margin:0 0 8px;font-weight:400}
-.thanks p{margin:0 0 10px}
-.preview{background:#fff6dc;border:1px dashed var(--gold);border-radius:10px;padding:10px 14px;font-size:14px;color:#5b4a14}
-.vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:16px}
-.vendor{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
-.logo{width:96px;height:96px;border-radius:50%;border:1.5px dashed var(--gold2);display:grid;place-items:center;color:var(--gold);font-size:13px;background:#fff;overflow:hidden}
+.preview{background:#fff6dc;border:1px dashed var(--gold);border-radius:10px;padding:10px 14px;font-size:14px;color:#5b4a14;margin:0}
+.thanks{text-align:center;padding:10px 0}
+.thanks h3{font:clamp(64px,9cqw,96px)/1 Allura,cursive;color:var(--rani);margin:0 0 8px;font-weight:400}
+.thanks .lotus{width:70px;margin:0 auto 6px;color:var(--rani)}
+.thanks p{margin:0 auto 12px;max-width:30em;font-size:18px}
+.thanks .btns{margin-top:18px}
+
+/* ---------- vendors ---------- */
+.vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:14px}
+.vendor{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .25s,box-shadow .25s}
+.vendor:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(120,30,60,.1)}
+.logo{width:92px;height:92px;border-radius:50%;border:1.5px dashed var(--gold2);display:grid;place-items:center;color:var(--gold);background:#fff;overflow:hidden}
 .logo img{width:100%;height:100%;object-fit:contain}
 .vendor .role{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.12em}
 .vendor .vn{color:var(--leaf);font-weight:700;font-size:17px;line-height:1.3}
-.vendor .vn.tbd{color:var(--soft);font-weight:400}
+.vendor .vn.tbd{color:var(--soft);font-weight:400;font-size:15px}
 .vendor a{font-size:14px}
-footer{text-align:center;padding:48px 24px 0}
-footer .regards{font-style:italic;margin:0}
-footer .hosts{color:var(--leaf);font-weight:700;font-size:clamp(22px,3.5vw,28px);margin:4px 0 10px}
-footer .contact{color:var(--soft);font-size:15px;margin:0 0 20px}
-.foot-art img{width:100%;-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
-@media(max-width:560px){nav{justify-content:center}nav ul a{padding:10px 9px}}
+
+footer{text-align:center;padding:70px 0 0}
+footer .regards{font-style:italic;margin:0;font-size:19px}
+footer .hosts{color:var(--leaf);font-weight:700;font-size:clamp(24px,3cqw,32px);margin:4px 0 10px}
+footer .contact{color:var(--soft);font-size:15px;margin:0}
+
+/* ---------- motion ---------- */
+.js .reveal{opacity:0;transform:translateY(22px);transition:opacity .9s ease,transform .9s ease}
+.js .reveal.in{opacity:1;transform:none}
+.petals{position:fixed;inset:0;pointer-events:none;z-index:15;overflow:hidden}
+.petal{position:absolute;top:-40px;width:18px;height:24px;animation:fall linear infinite;opacity:.9}
+.petal svg{width:100%;height:100%;animation:sway ease-in-out infinite alternate}
+@keyframes fall{to{transform:translate3d(var(--dx),110vh,0)}}
+@keyframes sway{from{transform:rotate(-35deg) translateX(-14px)}to{transform:rotate(40deg) translateX(14px)}}
+.burst{position:fixed;width:16px;height:22px;pointer-events:none;z-index:30;animation:burst 1.6s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes burst{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--bx),var(--by)) rotate(var(--br));opacity:0}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+.thanks:not([hidden]){animation:pop .7s ease}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.petals{display:none}.js .reveal{opacity:1;transform:none;transition:none}.thanks:not([hidden]){animation:none}.card,.vendor,.btn{transition:none}}
+
+/* ---------- phones ---------- */
+@container (max-width:720px){
+  .cols{grid-template-columns:0 0 100% 0 0;background:var(--ivory)}
+  .side,.gold{visibility:hidden}
+  .hero-art{overflow:hidden}
+  .hero-art img{width:170%;max-width:none;margin-left:-35%;-webkit-mask-image:linear-gradient(#000 72%,transparent 97%);mask-image:linear-gradient(#000 72%,transparent 97%)}
+  .center{padding-top:71cqw;background:none}
+  h1{font-size:7.4cqw;letter-spacing:.03em}
+  .count span{letter-spacing:.04em}
+  .foot-art img{-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
+  .timeline::before{left:12px}
+  .timeline li{grid-template-columns:1fr;gap:0;padding-left:40px}
+  .timeline li::after{left:6px}
+  .timeline .t{text-align:left}
+}
+@media(max-width:560px){nav a{padding:0 10px;font-size:14px}nav a.mark{display:none}}
 </style>
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
-<div class="page">
 <nav aria-label="Sections">
   <a class="mark" href="#top">S &amp; N</a>
-  <ul>
-    <li><a href="#details">Details</a></li>
-    <li><a href="#vendors">Our vendors</a></li>
-    <li><a class="cta" href="#rsvp">RSVP</a></li>
-  </ul>
+  <a href="#details">Details</a>
+  <a href="#schedule">Schedule</a>
+  <a href="#travel">Travel</a>
+  <a href="#vendors">Vendors</a>
+  <a class="cta" href="#rsvp">RSVP</a>
 </nav>
 
-<header id="top">
-  <div class="hero-art"><img src="img/top.webp" width="1200" height="434" alt="Banana leaves and jasmine garlands framing Lord Ganesha seated on a pink lotus"></div>
-  <div class="hero">
-    <p class="kicker">SRI RAMA JAYAM</p>
-    <p class="lead">With the grace of God and the blessings of our family and friends, we joyfully invite you to the</p>
-    <h1>NISCHITARTHAM</h1>
-    <p class="sub">ENGAGEMENT CEREMONY</p>
-    <p class="of">of our beloved daughter</p>
-    <p class="name">Savitha</p>
-    <img class="rings" src="img/rings.webp" width="420" height="154" alt="Two engraved gold rings, one with a solitaire diamond">
-    <p class="with">with</p>
-    <p class="name">Naveen</p>
-    <p class="parents">Son of Mr. &amp; Mrs. Chintaiah</p>
-    <div class="date">
-      <div class="day">SUNDAY</div>
-      <div class="big">April 11, 2027</div>
-      <div class="time">at 9:00 in the morning</div>
-    </div>
-    <a class="btn" href="#rsvp">Kindly RSVP</a>
-  </div>
-</header>
+<div class="frame" id="top">
+  <div class="hero-art"><img src="img/hero.webp" width="1520" height="1000" alt="Banana leaves and jasmine garlands framing Lord Ganesha on a pink lotus, with Sri Rama Jayam beneath" fetchpriority="high"></div>
+  <div class="cols">
+    <div class="side l" aria-hidden="true"></div>
+    <div class="gold" aria-hidden="true"></div>
+    <main class="center">
+      <div class="inner">
 
-<section id="details">
-  <h2>The details</h2>
-  <p class="note">We would be honoured to have you with us.</p>
-  <div class="details">
-    <div class="card"><h3>WHEN</h3><p class="v">Sunday, April 11, 2027</p><p>Ceremony at 9:00 AM</p></div>
-    <div class="card"><h3>WHERE</h3><p class="v" id="venueName">Venue to be announced</p><p class="tbd" id="venueAddr">Street address, City, AL ZIP</p><p id="venueMap"></p></div>
-    <div class="card"><h3>AFTER THE CEREMONY</h3><p class="i">Lunch to follow</p></div>
-    <div class="card"><h3>DRESS CODE</h3><p class="i">Traditional Indian attire</p></div>
-  </div>
-  <p class="gift">Your presence and blessings are all we wish for.<b>NO BOXED GIFTS, PLEASE</b></p>
-</section>
+        <header class="hero">
+          <div class="top">
+            <p class="lead">With the grace of God and the blessings of our family and friends, we joyfully invite you to the</p>
+            <h1>NISCHITARTHAM</h1>
+            <p class="sub">ENGAGEMENT CEREMONY</p>
+          </div>
+          <p class="of">of our beloved daughter</p>
+          <p class="name">Savitha</p>
+          <img class="rings" src="img/rings.webp" width="420" height="154" alt="Two engraved gold rings, one with a solitaire diamond">
+          <p class="with">with</p>
+          <p class="name">Naveen</p>
+          <p class="parents">Son of Mr. &amp; Mrs. Chintaiah</p>
+          <div class="date">
+            <div class="day">SUNDAY</div>
+            <div class="big">April 11, 2027</div>
+            <div class="time">at 9:00 in the morning</div>
+          </div>
+          <div class="btns">
+            <a class="btn" href="#rsvp">Kindly RSVP</a>
+            <div class="cal">
+              <button class="btn ghost" type="button" id="calBtn" aria-expanded="false" aria-controls="calMenu">Add to calendar</button>
+              <div class="cal-menu" id="calMenu" hidden>
+                <a id="calGoogle" href="#">Google Calendar</a>
+                <a id="calIcs" href="#" download="savitha-naveen-nischitartham.ics">Apple or Outlook (.ics)</a>
+              </div>
+            </div>
+          </div>
+          <div class="count reveal" aria-live="off">
+            <p id="countLabel">Counting down to the morning</p>
+            <div class="units">
+              <div><b id="cd-d">--</b><span>DAYS</span></div>
+              <div><b id="cd-h">--</b><span>HOURS</span></div>
+              <div><b id="cd-m">--</b><span>MINUTES</span></div>
+              <div><b id="cd-s">--</b><span>SECONDS</span></div>
+            </div>
+          </div>
+        </header>
 
-<section id="rsvp">
-  <h2>Kindly RSVP</h2>
-  <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. We'll send a confirmation to your email<span id="smsNote"> and a text to your phone</span>.</p>
+        <section id="details" class="reveal">
+          <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
+          <h2>The details</h2>
+          <p class="note">We would be honoured to have you with us.</p>
+          <div class="grid">
+            <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div><h3>WHEN</h3><p class="v">Sunday, April 11, 2027</p><p>Ceremony at 9:00 AM</p></div></div>
+            <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div><h3>WHERE</h3><p class="v" id="venueName">Venue to be announced</p><p class="tbd" id="venueAddr">Street address, City, AL ZIP</p><p id="venueMap"></p></div></div>
+            <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 13h16a8 8 0 0 1-16 0ZM2 13h20M9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></svg></div><div><h3>AFTER THE CEREMONY</h3><p class="i">Lunch to follow</p></div></div>
+            <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3h6l4 4-3 3v11H8V10L5 7l4-4Z"/><path d="M9 3c0 2 1.3 3 3 3s3-1 3-3"/></svg></div><div><h3>DRESS CODE</h3><p class="i">Traditional Indian attire</p></div></div>
+          </div>
+          <p class="gift">Your presence and blessings are all we wish for.<b>NO BOXED GIFTS, PLEASE</b></p>
+        </section>
 
-  <form id="rsvpForm" novalidate>
-    <div class="row">
-      <div><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required><p class="err" id="e-name"></p></div>
-    </div>
-    <div class="row">
-      <div><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required><p class="err" id="e-email"></p></div>
-      <div><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(256) 555-0123" required><p class="err" id="e-phone"></p></div>
-    </div>
-    <fieldset>
-      <legend>Will you join us?</legend>
-      <div class="choices">
-        <label class="choice"><input type="radio" id="f-yes" name="attending" value="Joyfully accepts"><span>Joyfully accepts</span></label>
-        <label class="choice"><input type="radio" id="f-no" name="attending" value="Regretfully declines"><span>Regretfully declines</span></label>
+        <section id="about" class="reveal">
+          <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
+          <h2>What is a Nischitartham?</h2>
+          <p class="note">For friends joining a Telugu engagement for the first time.</p>
+          <div class="about">
+            <div><h3>A promise between families</h3><p>Nischitartham means "the deciding". The two families formally agree to the marriage in front of their elders, family and friends.</p></div>
+            <div><h3>Blessings and gifts</h3><p>Families exchange tamboolam (betel leaves, nuts, fruits, turmeric and kumkum) and the bride receives new clothes and jewellery as blessings.</p></div>
+            <div><h3>The rings</h3><p>The couple exchange rings, and the morning ends with blessings for the couple and lunch together.</p></div>
+          </div>
+        </section>
+
+        <section id="schedule" class="reveal">
+          <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
+          <h2>The morning</h2>
+          <p class="note">Times and order to be confirmed.</p>
+          <ol class="timeline" id="scheduleList"></ol>
+        </section>
+
+        <section id="travel" class="reveal">
+          <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
+          <h2>Travel &amp; stay</h2>
+          <p class="note">For our guests coming from out of town. Details coming soon.</p>
+          <div class="grid" id="travelList"></div>
+        </section>
+
+        <section id="rsvp" class="reveal">
+          <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
+          <h2>Kindly RSVP</h2>
+          <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. We'll send a confirmation to your email<span id="smsNote"> and a text to your phone</span>.</p>
+          <div class="rsvp-box">
+            <form id="rsvpForm" novalidate>
+              <div><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required><p class="err" id="e-name"></p></div>
+              <div class="row">
+                <div><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required><p class="err" id="e-email"></p></div>
+                <div><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(256) 555-0123" required><p class="err" id="e-phone"></p></div>
+              </div>
+              <fieldset>
+                <legend>Will you join us?</legend>
+                <div class="choices">
+                  <label class="choice"><input type="radio" id="f-yes" name="attending" value="Joyfully accepts"><span>Joyfully accepts</span></label>
+                  <label class="choice"><input type="radio" id="f-no" name="attending" value="Regretfully declines"><span>Regretfully declines</span></label>
+                </div>
+                <p class="err" id="e-attending"></p>
+              </fieldset>
+              <div id="partyFields" class="row">
+                <div><label for="f-adults">Adults in your party <small>(including you)</small></label>
+                  <select id="f-adults" name="adults"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+                <div><label for="f-kids">Children <small>(under 12)</small></label>
+                  <select id="f-kids" name="children"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+              </div>
+              <div id="guestNames"><label for="f-guests">Names of your guests <small>(optional)</small></label><textarea id="f-guests" name="guests" rows="2"></textarea></div>
+              <div id="dietRow"><label for="f-diet">Dietary needs or allergies <small>(optional)</small></label><input id="f-diet" name="dietary"></div>
+              <div><label for="f-msg">A note or blessing for the couple <small>(optional)</small></label><textarea id="f-msg" name="message" rows="3"></textarea></div>
+              <label class="check" for="f-text"><input type="checkbox" id="f-text" name="textOk" checked> Text me an RSVP confirmation and event-day reminders. Message and data rates may apply. Reply STOP to opt out.</label>
+              <p class="preview" id="previewNote" hidden>Preview only: this copy of the page isn't connected to the Google Form yet, so nothing is sent.</p>
+              <div class="btns" style="margin-top:4px"><button class="btn" type="submit" id="sendBtn">Send my RSVP</button></div>
+              <p class="fine">Your reply goes only to the hosts. The guest list is never shown on this site.</p>
+            </form>
+            <div class="thanks" id="thanks" hidden tabindex="-1">
+              <svg class="lotus" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/><path d="M22 28C12 29 3 24 1 17c8-1 15 3 21 11Z"/><path d="M22 28c10 1 19-4 21-11-8-1-15 3-21 11Z"/></svg>
+              <h3 id="thanksTitle">Thank you</h3>
+              <p id="thanksMsg"></p>
+              <p class="fine" id="thanksNote"></p>
+              <div class="btns"><a class="btn ghost" href="#schedule">See the schedule</a><button class="btn ghost" type="button" id="again">Send another RSVP</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="vendors" class="reveal">
+          <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
+          <h2>With gratitude</h2>
+          <p class="note">The wonderful people helping us bring this morning together.</p>
+          <div class="vendors" id="vendorList"></div>
+        </section>
+
+        <footer class="reveal">
+          <p class="regards">With warm regards,</p>
+          <p class="hosts">Mr. &amp; Mrs. Venkatesh</p>
+          <p class="contact" id="contact">Questions? Contact details coming soon.</p>
+        </footer>
       </div>
-      <p class="err" id="e-attending"></p>
-    </fieldset>
-    <div id="partyFields" class="row">
-      <div><label for="f-adults">Adults in your party <small>(including you)</small></label>
-        <select id="f-adults" name="adults"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
-      <div><label for="f-kids">Children <small>(under 12)</small></label>
-        <select id="f-kids" name="children"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
-    </div>
-    <div id="guestNames"><label for="f-guests">Names of your guests <small>(optional)</small></label><textarea id="f-guests" name="guests" rows="2"></textarea></div>
-    <div><label for="f-diet">Dietary needs or allergies <small>(optional)</small></label><input id="f-diet" name="dietary"></div>
-    <div><label for="f-msg">A note or blessing for the couple <small>(optional)</small></label><textarea id="f-msg" name="message" rows="3"></textarea></div>
-    <label class="check" for="f-text"><input type="checkbox" id="f-text" name="textOk" checked> Text me an RSVP confirmation and event-day reminders. Message and data rates may apply. Reply STOP to opt out.</label>
-    <p class="preview" id="previewNote" hidden>Preview only: this copy of the page isn't connected to the Google Form yet, so nothing is sent.</p>
-    <button class="btn" type="submit" id="sendBtn" style="margin-top:4px">Send my RSVP</button>
-    <p class="fine">Your reply goes only to the hosts. The guest list is never shown on this site.</p>
-  </form>
-
-  <div class="thanks" id="thanks" hidden tabindex="-1">
-    <h3 id="thanksTitle">Thank you</h3>
-    <p id="thanksMsg"></p>
-    <p class="fine" id="thanksNote"></p>
-    <button class="btn" type="button" id="again">Send another RSVP</button>
+    </main>
+    <div class="gold" aria-hidden="true"></div>
+    <div class="side r" aria-hidden="true"></div>
   </div>
-</section>
-
-<section id="vendors">
-  <h2>With gratitude</h2>
-  <p class="note">The wonderful people helping us bring this morning together. Details coming soon.</p>
-  <div class="vendors" id="vendorList"></div>
-</section>
-
-<footer>
-  <p class="regards">With warm regards,</p>
-  <p class="hosts">Mr. &amp; Mrs. Venkatesh</p>
-  <p class="contact" id="contact">Questions? Contact details coming soon.</p>
-  <div class="foot-art"><img src="img/bottom.webp" width="1200" height="499" alt="Pink lotuses and lotus leaves" loading="lazy"></div>
-</footer>
+  <div class="foot-art"><img src="img/bottom.webp" width="1520" height="872" alt="Pink lotuses and lotus leaves" loading="lazy"></div>
 </div>
+<div class="petals" id="petals" aria-hidden="true"></div>
 
 <script>
 {
@@ -207,7 +351,9 @@ const SITE = {
   mapUrl: '',               // Google Maps link to the venue
   rsvpBy: '',               // e.g. 'March 14, 2027'
   contact: '',              // e.g. 'Call or text 256-555-0123'
-  textConfirmations: true   // set false if text messages are not set up
+  textConfirmations: true,  // set false if text messages are not set up
+  start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
+  end: '2027-04-11T13:00:00-05:00'
 };
 
 /* Google Form connection: paste the values the setup script logs. */
@@ -218,6 +364,24 @@ const FORM = {
     guests: '', dietary: '', message: '', textOk: ''
   }
 };
+
+/* Schedule: placeholders until the timing is set. */
+const SCHEDULE = [
+  {time: 'Time TBA', title: 'Guests arrive', text: 'Welcome, refreshments and finding your seat.'},
+  {time: 'Time TBA', title: 'Ganapathi puja', text: 'Prayers to Lord Ganesha to begin the morning.'},
+  {time: 'Time TBA', title: 'Nischitartham ceremony', text: 'Exchange of tamboolam and the formal promise between the families.'},
+  {time: 'Time TBA', title: 'Ring exchange', text: 'Savitha and Naveen exchange rings.'},
+  {time: 'Time TBA', title: 'Blessings and photos', text: 'Come up to bless the couple.'},
+  {time: 'Time TBA', title: 'Lunch', text: 'Please stay and eat with us.'}
+];
+
+/* Travel and stay: placeholders until booked. */
+const TRAVEL = [
+  {icon: 'plane', title: 'Getting here', text: 'Nearest airport and driving directions coming soon.'},
+  {icon: 'bed', title: 'Where to stay', text: 'Hotel name, group rate and booking link coming soon.'},
+  {icon: 'clock', title: 'Book by', text: 'Hotel booking deadline coming soon.'},
+  {icon: 'car', title: 'Parking', text: 'Parking details for the venue coming soon.'}
+];
 
 /* Vendors: replace name / url, and set logo to an image path such as 'img/logo-venue.png'. */
 const VENDORS = [
@@ -234,7 +398,9 @@ const VENDORS = [
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/* settings */
 if (SITE.venueName) $('venueName').textContent = SITE.venueName;
 if (SITE.venueAddress) { $('venueAddr').textContent = SITE.venueAddress; $('venueAddr').classList.remove('tbd'); }
 if (SITE.mapUrl) $('venueMap').innerHTML = '<a href="' + esc(SITE.mapUrl) + '">Open in Google Maps</a>';
@@ -242,58 +408,146 @@ if (SITE.rsvpBy) $('rsvpBy').textContent = SITE.rsvpBy;
 if (SITE.contact) $('contact').textContent = 'Questions? ' + SITE.contact;
 if (!SITE.textConfirmations) { $('smsNote').hidden = true; $('f-text').closest('label').hidden = true; }
 
+/* schedule, travel, vendors */
+$('scheduleList').innerHTML = SCHEDULE.map(s =>
+  '<li><div class="t">' + esc(s.time) + '</div><div><h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p></div></li>').join('');
+const ICONS = {
+  plane: '<path d="M10 14 3 12l1-2 7 1 4-6h2l-2 7 5 1 1-2h2l-1 4 1 4h-2l-1-2-5 1 2 7h-2l-4-6-7 1-1-2 7-2"/>',
+  bed: '<path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  car: '<path d="M5 16h14M6 16l1.5-5h9L18 16M5 16v3h3v-3M16 16v3h3v-3"/><circle cx="8" cy="16" r="0"/>'
+};
+$('travelList').innerHTML = TRAVEL.map(t =>
+  '<div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">' + (ICONS[t.icon] || '') +
+  '</svg></div><div><h3>' + esc(t.title.toUpperCase()) + '</h3><p class="tbd">' + esc(t.text) + '</p></div></div>').join('');
 const lotus = '<svg width="44" height="30" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/><path d="M22 28C12 29 3 24 1 17c8-1 15 3 21 11Z"/><path d="M22 28c10 1 19-4 21-11-8-1-15 3-21 11Z"/></svg>';
 $('vendorList').innerHTML = VENDORS.map(v => {
   const logo = v.logo ? '<img src="' + esc(v.logo) + '" alt="' + esc(v.name || v.role) + ' logo">' : lotus;
-  const name = v.name ? '<div class="vn">' + esc(v.name) + '</div>' : '<div class="vn tbd">Vendor to be announced</div>';
+  const name = v.name ? '<div class="vn">' + esc(v.name) + '</div>' : '<div class="vn tbd">To be announced</div>';
   const link = v.url ? '<a href="' + esc(v.url) + '">Visit website</a>' : '';
   return '<div class="vendor"><div class="logo">' + logo + '</div><div class="role">' + esc(v.role.toUpperCase()) + '</div>' + name + link + '</div>';
 }).join('');
 
+/* countdown */
+const target = new Date(SITE.start).getTime();
+const pad = n => String(n).padStart(2, '0');
+const tick = () => {
+  let ms = target - Date.now();
+  if (ms <= 0) { $('countLabel').textContent = 'Today is the day!'; ms = 0; }
+  const s = Math.floor(ms / 1000);
+  $('cd-d').textContent = Math.floor(s / 86400);
+  $('cd-h').textContent = pad(Math.floor(s % 86400 / 3600));
+  $('cd-m').textContent = pad(Math.floor(s % 3600 / 60));
+  $('cd-s').textContent = pad(s % 60);
+};
+tick(); setInterval(tick, 1000);
+
+/* add to calendar */
+const where = [SITE.venueName, SITE.venueAddress].filter(Boolean).join(', ');
+const utc = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+const title = "Savitha & Naveen's Nischitartham (Engagement)";
+const desc = 'Engagement ceremony of Savitha and Naveen. Lunch to follow. Dress code: traditional Indian attire. ' + location.href.split('#')[0];
+$('calGoogle').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) +
+  '&dates=' + utc(SITE.start) + '/' + utc(SITE.end) + '&details=' + encodeURIComponent(desc) + '&location=' + encodeURIComponent(where);
+const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SN//Engagement//EN','BEGIN:VEVENT','UID:savitha-naveen-20270411@engagement',
+  'DTSTAMP:' + utc(Date.now()), 'DTSTART:' + utc(SITE.start), 'DTEND:' + utc(SITE.end),
+  'SUMMARY:' + title.replace(/[,;]/g, '\\$&'), 'DESCRIPTION:' + desc.replace(/[,;]/g, '\\$&'), 'LOCATION:' + where.replace(/[,;]/g, '\\$&'),
+  'END:VEVENT','END:VCALENDAR'].join('\r\n');
+$('calIcs').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+$('calBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  const open = $('calMenu').hidden;
+  $('calMenu').hidden = !open; $('calBtn').setAttribute('aria-expanded', open);
+});
+document.addEventListener('click', () => { $('calMenu').hidden = true; $('calBtn').setAttribute('aria-expanded', 'false'); });
+
+/* fade-in */
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+}), {rootMargin: '0px 0px -8% 0px'}) : null;
+document.querySelectorAll('.reveal').forEach(el => io ? io.observe(el) : el.classList.add('in'));
+
+/* falling petals */
+const PINKS = [['#f7a8c4','#d9336f'],['#fbd0dd','#e46a95'],['#f59bbb','#b0135e'],['#fde3ea','#f08db0']];
+const petalSvg = (i) => {
+  const [a, b] = PINKS[i % PINKS.length];
+  return '<svg viewBox="0 0 20 26"><defs><linearGradient id="pg' + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs><path d="M10 1C3 7 1 14 4 20c2 4 4 5 6 5s4-1 6-5c3-6 1-13-6-19Z" fill="url(#pg' + i + ')"/><path d="M10 4v19" stroke="rgba(255,255,255,.45)" stroke-width=".8"/></svg>';
+};
+if (!reduced) {
+  const box = $('petals');
+  const n = innerWidth < 600 ? 9 : 16;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('div');
+    p.className = 'petal';
+    const size = 16 + Math.random() * 14;
+    p.style.cssText = 'left:' + (Math.random() * 100) + '%;width:' + size + 'px;height:' + size * 1.3 + 'px;--dx:' + (Math.random() * 160 - 80) + 'px;animation-duration:' + (14 + Math.random() * 12) + 's;animation-delay:-' + (Math.random() * 26) + 's';
+    p.innerHTML = petalSvg(i);
+    p.firstChild.style.animationDuration = (2.5 + Math.random() * 2.5) + 's';
+    box.appendChild(p);
+  }
+}
+const burst = (el) => {
+  if (reduced) return;
+  const r = el.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + 60;
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement('div');
+    p.className = 'burst';
+    const ang = Math.random() * Math.PI * 2, dist = 120 + Math.random() * 220;
+    p.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;--bx:' + Math.cos(ang) * dist + 'px;--by:' + (Math.sin(ang) * dist + 120) + 'px;--br:' + (Math.random() * 540 - 270) + 'deg';
+    p.innerHTML = petalSvg(i);
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1700);
+  }
+};
+
+/* RSVP */
 const form = $('rsvpForm');
 const connected = /^https:\/\/docs\.google\.com\/forms\/.+\/formResponse$/.test(FORM.action) && Object.values(FORM.entries).every(Boolean);
 if (!connected) $('previewNote').hidden = false;
 
 const syncParty = () => {
   const no = $('f-no').checked;
-  $('partyFields').hidden = no;
-  $('guestNames').hidden = no;
-  $('f-diet').closest('div').hidden = no;
+  $('partyFields').hidden = no; $('guestNames').hidden = no; $('dietRow').hidden = no;
 };
 form.addEventListener('change', syncParty);
 syncParty();
 
 const setErr = (id, msg) => { $('e-' + id).textContent = msg; };
 const validate = () => {
-  let ok = true;
   const name = $('f-name').value.trim();
   const email = $('f-email').value.trim();
   const digits = $('f-phone').value.replace(/\D/g, '');
-  setErr('name', name ? '' : 'Please enter your name.'); ok = ok && !!name;
-  const eOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
-  setErr('email', eOk ? '' : 'Please enter a valid email address.'); ok = ok && eOk;
-  const pOk = digits.length === 10 || (digits.length === 11 && digits[0] === '1') || digits.length > 11;
-  setErr('phone', pOk ? '' : 'Please enter a mobile number with area code.'); ok = ok && pOk;
   const att = form.querySelector('input[name=attending]:checked');
-  setErr('attending', att ? '' : 'Please let us know if you can join us.'); ok = ok && !!att;
-  return ok;
+  const eOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  const pOk = digits.length === 10 || (digits.length === 11 && digits[0] === '1') || digits.length > 11;
+  setErr('name', name ? '' : 'Please enter your name.');
+  setErr('email', eOk ? '' : 'Please enter a valid email address.');
+  setErr('phone', pOk ? '' : 'Please enter a mobile number with area code.');
+  setErr('attending', att ? '' : 'Please let us know if you can join us.');
+  const first = !name ? 'f-name' : !eOk ? 'f-email' : !pOk ? 'f-phone' : !att ? 'f-yes' : null;
+  if (first) $(first).focus();
+  return !first;
 };
 
 const showThanks = (data, note) => {
   const yes = data.attending === 'Joyfully accepts';
-  $('thanksTitle').textContent = yes ? 'See you there!' : 'Thank you';
+  const first = data.name.split(' ')[0];
+  $('thanksTitle').textContent = yes ? 'See you there, ' + first + '!' : 'Thank you, ' + first;
   $('thanksMsg').textContent = yes
-    ? 'Thank you, ' + data.name + '. We have your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + '. A confirmation is on its way to ' + data.email + '.'
-    : 'Thank you for letting us know, ' + data.name + '. You will be missed, and we are grateful for your blessings.';
+    ? 'We have your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + '. A confirmation is on its way to ' + data.email + '.'
+    : 'Thank you for letting us know. You will be missed, and we are grateful for your blessings.';
   $('thanksNote').textContent = note;
   form.hidden = true;
   $('thanks').hidden = false;
-  $('thanks').focus();
+  $('thanks').focus({preventScroll: true});
+  $('rsvp').scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'start'});
+  if (yes) setTimeout(() => burst($('thanks')), 250);
 };
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  if (!validate()) { const f = form.querySelector('.err:not(:empty)'); f?.previousElementSibling?.focus?.(); return; }
+  if (!validate()) return;
   const no = $('f-no').checked;
   const data = {
     name: $('f-name').value.trim(),
@@ -316,7 +570,7 @@ form.addEventListener('submit', async e => {
     await fetch(FORM.action, {method: 'POST', mode: 'no-cors', body});
     showThanks(data, '');
   } catch (err) {
-    $('e-attending').textContent = 'Sorry, your RSVP could not be sent. Please check your connection and try again.';
+    setErr('attending', 'Sorry, your RSVP could not be sent. Please check your connection and try again.');
   } finally {
     btn.disabled = false; btn.textContent = 'Send my RSVP';
   }
