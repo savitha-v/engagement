@@ -101,9 +101,9 @@ h2{font:clamp(48px,6.5cqw,72px)/1 Allura,cursive;color:var(--rani);margin:0 0 6p
 .gift b{display:block;font-style:normal;color:var(--rani);letter-spacing:.12em;font-size:14px;margin-top:4px}
 
 .about{display:grid;grid-template-columns:1fr;gap:14px;margin-top:6px}
-.about div{background:var(--paper);border-radius:16px;padding:20px 26px;border-left:3px solid var(--rani);display:grid;grid-template-columns:200px 1fr;gap:6px 24px;align-items:baseline}
-.about h3{margin:0;color:var(--leaf);font-size:19px}
-@container (max-width:720px){.about div{grid-template-columns:1fr;border-left:0;border-top:3px solid var(--rani)}}
+.about div{background:var(--paper);border-radius:16px;padding:20px 26px;border-left:3px solid var(--rani);display:grid;grid-template-columns:200px 1fr;gap:6px 24px;align-items:center}
+.about h3{margin:0;color:var(--leaf);font-size:19px;text-align:center}
+@container (max-width:720px){.about div{grid-template-columns:1fr;border-left:0;border-top:3px solid var(--rani)}.about h3{text-align:left}}
 .about p{margin:0;font-size:16px}
 
 .timeline{list-style:none;margin:0 auto;padding:0;max-width:640px;position:relative}
@@ -271,8 +271,8 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
           <h2>What is a Nischitartham?</h2>
           <p class="note">For friends joining a Telugu engagement for the first time.</p>
           <div class="about">
-            <div><h3>The union of two families</h3><p>Nischitartham is a traditional Telugu engagement ceremony. In the presence of their elders, family, and friends, the two families welcome each other as one and bless the alliance between the bride and groom.</p></div>
-            <div><h3>The exchange of tamboolam</h3><p>The families exchange tamboolam, ornate plates of betel leaves, areca nuts, fruits, turmeric, and kumkum, as a sign of respect and goodwill. As blessings, the bride and groom each receive new clothes and jewelry from the other's family.</p></div>
+            <div><h3>The union of two families</h3><p>Nischitartham is a traditional engagement ceremony performed in the Southern region of India. In the presence of their elders, family, and friends, the two families welcome each other as one and bless the alliance between the bride and groom.</p></div>
+            <div><h3>Tamboolam</h3><p>The families exchange tamboolam, ornate plates of betel leaves, areca nuts, fruits, turmeric, and kumkum, as a sign of respect and goodwill. As blessings, the bride and groom each receive new clothes and jewelry from the other's family.</p></div>
             <div><h3>Blessings and a shared meal</h3><p>Guests come up to bless the couple. Then the couple, both families, and every guest sit down to lunch together. A meal hosted by the two families is their way of honoring their guests and thanking them for their blessings.</p></div>
           </div>
         </section>
@@ -383,10 +383,10 @@ const FORM = {
 /* Schedule: placeholders until the timing is set. */
 const SCHEDULE = [
   {time: 'Time TBA', title: 'Guests arrive', text: 'Welcome, refreshments, and finding your seat.'},
-  {time: 'Time TBA', title: 'Ganapathi pooja', text: 'Prayers to Lord Ganesha to begin the morning.'},
+  {time: 'Time TBA', title: 'Lord Ganesha pooja', text: 'Prayers to Lord Ganesha to begin the ceremony.'},
   {time: 'Time TBA', title: 'Nischitartham ceremony', text: 'Exchange of tamboolam and the blessing of the alliance between the families.'},
   {time: 'Time TBA', title: 'Blessings and photos', text: 'Come up to bless Savitha and Naveen.'},
-  {time: 'Time TBA', title: 'Lunch', text: 'Please stay for lunch, hosted by both families.'}
+  {time: 'Time TBA', title: 'Lunch', text: 'Dine to your heart\'s content and bless the couple with a full heart.'}
 ];
 
 /* Travel and stay: placeholders until booked. */
