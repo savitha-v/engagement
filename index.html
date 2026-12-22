@@ -268,9 +268,9 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
           <h2>What is a Nischitartham?</h2>
           <p class="note">For friends joining a Telugu engagement for the first time.</p>
           <div class="about">
-            <div><h3>A promise between families</h3><p>Nischitartham means "the deciding". The two families formally agree to the marriage in front of their elders, family and friends.</p></div>
-            <div><h3>Blessings and gifts</h3><p>Families exchange tamboolam (betel leaves, nuts, fruits, turmeric and kumkum) and the bride receives new clothes and jewellery as blessings.</p></div>
-            <div><h3>The rings</h3><p>The couple exchange rings, and the morning ends with blessings for the couple and lunch together.</p></div>
+            <div><h3>Two families come together</h3><p>Nischitartham is the traditional Telugu engagement. In the presence of their elders, family and friends, the two families welcome each other as one and bless the alliance between Savitha and Naveen.</p></div>
+            <div><h3>Tamboolam and new clothes</h3><p>The families exchange tamboolam (betel leaves, areca nuts, fruits, turmeric and kumkum) as a sign of respect and goodwill. Savitha receives new clothes and jewellery, and Naveen receives new clothes, as blessings from their elders.</p></div>
+            <div><h3>Blessings and a shared meal</h3><p>Guests come up to bless the couple. Then the couple, both families and every guest sit down to lunch together. A meal hosted by the two families is their way of honouring their guests and thanking them for their blessings.</p></div>
           </div>
         </section>
 
@@ -291,14 +291,11 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
         <section id="rsvp" class="reveal">
           <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
           <h2>Kindly RSVP</h2>
-          <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. We'll send a confirmation to your email<span id="smsNote"> and a text to your phone</span>.</p>
+          <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. <span id="smsNote">We'll text you a confirmation.</span></p>
           <div class="rsvp-box">
             <form id="rsvpForm" novalidate>
               <div><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required><p class="err" id="e-name"></p></div>
-              <div class="row">
-                <div><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required><p class="err" id="e-email"></p></div>
-                <div><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(256) 555-0123" required><p class="err" id="e-phone"></p></div>
-              </div>
+              <div><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(256) 555-0123" required><p class="err" id="e-phone"></p></div>
               <fieldset>
                 <legend>Will you join us?</legend>
                 <div class="choices">
@@ -313,8 +310,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
                 <div><label for="f-kids">Children <small>(under 12)</small></label>
                   <select id="f-kids" name="children"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
               </div>
-              <div id="guestNames"><label for="f-guests">Names of your guests <small>(optional)</small></label><textarea id="f-guests" name="guests" rows="2"></textarea></div>
-              <div id="dietRow"><label for="f-diet">Dietary needs or allergies <small>(optional)</small></label><input id="f-diet" name="dietary"></div>
+              <div id="dietRow"><label for="f-diet">Food allergies <small>(optional)</small></label><input id="f-diet" name="dietary"></div>
               <div><label for="f-msg">A note or blessing for the couple <small>(optional)</small></label><textarea id="f-msg" name="message" rows="3"></textarea></div>
               <label class="check" for="f-text"><input type="checkbox" id="f-text" name="textOk" checked> Text me an RSVP confirmation and event-day reminders. Message and data rates may apply. Reply STOP to opt out.</label>
               <p class="preview" id="previewNote" hidden>Preview only: this copy of the page isn't connected to the Google Form yet, so nothing is sent.</p>
@@ -376,8 +372,8 @@ const SITE = {
 const FORM = {
   action: '',               // https://docs.google.com/forms/d/e/.../formResponse
   entries: {                // entry IDs for each question
-    name: '', email: '', phone: '', attending: '', adults: '', children: '',
-    guests: '', dietary: '', message: '', textOk: ''
+    name: '', phone: '', attending: '', adults: '', children: '',
+    dietary: '', message: '', textOk: ''
   }
 };
 
@@ -385,10 +381,9 @@ const FORM = {
 const SCHEDULE = [
   {time: 'Time TBA', title: 'Guests arrive', text: 'Welcome, refreshments and finding your seat.'},
   {time: 'Time TBA', title: 'Ganapathi puja', text: 'Prayers to Lord Ganesha to begin the morning.'},
-  {time: 'Time TBA', title: 'Nischitartham ceremony', text: 'Exchange of tamboolam and the formal promise between the families.'},
-  {time: 'Time TBA', title: 'Ring exchange', text: 'Savitha and Naveen exchange rings.'},
-  {time: 'Time TBA', title: 'Blessings and photos', text: 'Come up to bless the couple.'},
-  {time: 'Time TBA', title: 'Lunch', text: 'Please stay and eat with us.'}
+  {time: 'Time TBA', title: 'Nischitartham ceremony', text: 'The families exchange tamboolam and new clothes, and the elders bless the alliance.'},
+  {time: 'Time TBA', title: 'Blessings and photos', text: 'Come up to bless Savitha and Naveen.'},
+  {time: 'Time TBA', title: 'Lunch', text: 'Please stay for lunch, hosted by both families.'}
 ];
 
 /* Travel and stay: placeholders until booked. */
@@ -530,7 +525,7 @@ if (!connected) $('previewNote').hidden = false;
 
 const syncParty = () => {
   const no = $('f-no').checked;
-  $('partyFields').hidden = no; $('guestNames').hidden = no; $('dietRow').hidden = no;
+  $('partyFields').hidden = no; $('dietRow').hidden = no;
 };
 form.addEventListener('change', syncParty);
 syncParty();
@@ -538,16 +533,13 @@ syncParty();
 const setErr = (id, msg) => { $('e-' + id).textContent = msg; };
 const validate = () => {
   const name = $('f-name').value.trim();
-  const email = $('f-email').value.trim();
   const digits = $('f-phone').value.replace(/\D/g, '');
   const att = form.querySelector('input[name=attending]:checked');
-  const eOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
   const pOk = digits.length === 10 || (digits.length === 11 && digits[0] === '1') || digits.length > 11;
   setErr('name', name ? '' : 'Please enter your name.');
-  setErr('email', eOk ? '' : 'Please enter a valid email address.');
   setErr('phone', pOk ? '' : 'Please enter a mobile number with area code.');
   setErr('attending', att ? '' : 'Please let us know if you can join us.');
-  const first = !name ? 'f-name' : !eOk ? 'f-email' : !pOk ? 'f-phone' : !att ? 'f-yes' : null;
+  const first = !name ? 'f-name' : !pOk ? 'f-phone' : !att ? 'f-yes' : null;
   if (first) $(first).focus();
   return !first;
 };
@@ -557,7 +549,7 @@ const showThanks = (data, note) => {
   const first = data.name.split(' ')[0];
   $('thanksTitle').textContent = yes ? 'See you there, ' + first + '!' : 'Thank you, ' + first;
   $('thanksMsg').textContent = yes
-    ? 'We have your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + '. A confirmation is on its way to ' + data.email + '.'
+    ? 'We have your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + '.' + (SITE.textConfirmations && data.textOk === 'Yes' ? ' A confirmation text is on its way.' : '')
     : 'Thank you for letting us know. You will be missed, and we are grateful for your blessings.';
   $('thanksNote').textContent = note;
   form.hidden = true;
@@ -573,12 +565,10 @@ form.addEventListener('submit', async e => {
   const no = $('f-no').checked;
   const data = {
     name: $('f-name').value.trim(),
-    email: $('f-email').value.trim(),
     phone: $('f-phone').value.trim(),
     attending: form.querySelector('input[name=attending]:checked').value,
     adults: no ? '0' : $('f-adults').value,
     children: no ? '0' : $('f-kids').value,
-    guests: no ? '' : $('f-guests').value.trim(),
     dietary: no ? '' : $('f-diet').value.trim(),
     message: $('f-msg').value.trim(),
     textOk: SITE.textConfirmations && $('f-text').checked ? 'Yes' : 'No'
