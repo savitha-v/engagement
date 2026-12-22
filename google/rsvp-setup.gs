@@ -84,14 +84,9 @@ function setup() {
   const entries = {};
   Object.keys(items).forEach(key => {
     const item = items[key];
-    let resp;
-    if (item.getType() === FormApp.ItemType.MULTIPLE_CHOICE) {
-      resp = item.asMultipleChoiceItem().createResponse(item.asMultipleChoiceItem().getChoices()[0].getValue());
-    } else if (item.getType() === FormApp.ItemType.PARAGRAPH_TEXT) {
-      resp = item.asParagraphTextItem().createResponse('x');
-    } else {
-      resp = item.asTextItem().createResponse('x');
-    }
+    // The items here are already typed (TextItem, MultipleChoiceItem, ...), so call createResponse on them directly.
+    const value = item.getType() === FormApp.ItemType.MULTIPLE_CHOICE ? item.getChoices()[0].getValue() : 'x';
+    const resp = item.createResponse(value);
     const url = form.createResponse().withItemResponse(resp).toPrefilledUrl();
     const m = url.match(/entry\.(\d+)=/);
     entries[key] = m ? 'entry.' + m[1] : '';
