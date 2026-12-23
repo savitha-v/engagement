@@ -68,7 +68,7 @@ h1{margin:0;color:var(--rani);font-size:clamp(34px,5.6cqw,64px);line-height:1.05
 .btn.ghost:hover{background:#fbe7ef}
 .cal{position:relative}
 .cal-menu{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;min-width:210px;box-shadow:0 10px 30px rgba(120,30,60,.18);z-index:5}
-.cal-menu a{padding:10px 14px;border-radius:10px;text-decoration:none;color:var(--leaf);text-align:left}
+.cal-menu a{white-space:nowrap;padding:10px 14px;border-radius:10px;text-decoration:none;color:var(--leaf);text-align:left}
 .cal-menu a:hover{background:#fbe7ef}
 
 /* ---------- countdown ---------- */
@@ -237,10 +237,10 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
           <div class="btns">
             <a class="btn" href="#rsvp">Kindly RSVP</a>
             <div class="cal">
-              <button class="btn ghost" type="button" id="calBtn" aria-expanded="false" aria-controls="calMenu">Add to calendar</button>
-              <div class="cal-menu" id="calMenu" hidden>
-                <a id="calGoogle" href="#">Google Calendar</a>
-                <a id="calIcs" href="#" download="savitha-naveen-nischitartham.ics">Apple or Outlook (.ics)</a>
+              <button class="btn ghost cal-btn" type="button" aria-expanded="false">Add to calendar</button>
+              <div class="cal-menu" hidden>
+                <a class="cal-google" href="#">Google Calendar</a>
+                <a class="cal-ics" href="#" download="savitha-naveen-nischitartham.ics">Apple or Outlook (.ics)</a>
               </div>
             </div>
           </div>
@@ -325,7 +325,15 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
               <h3 id="thanksTitle">Thank you</h3>
               <p id="thanksMsg"></p>
               <p class="fine" id="thanksNote"></p>
-              <div class="btns"><a class="btn ghost" href="#schedule">See the schedule</a><button class="btn ghost" type="button" id="again">Send another RSVP</button></div>
+              <div class="btns"><a class="btn ghost" href="#schedule">See the schedule</a>
+                <div class="cal" id="thanksCal">
+                  <button class="btn ghost cal-btn" type="button" aria-expanded="false">Add to calendar</button>
+                  <div class="cal-menu" hidden>
+                    <a class="cal-google" href="#">Google Calendar</a>
+                    <a class="cal-ics" href="#" download="savitha-naveen-nischitartham.ics">Apple or Outlook (.ics)</a>
+                  </div>
+                </div>
+                <button class="btn ghost" type="button" id="again">Send another RSVP</button></div>
             </div>
           </div>
         </section>
@@ -458,20 +466,28 @@ tick(); setInterval(tick, 1000);
 const where = [SITE.venueName, SITE.venueAddress].filter(Boolean).join(', ');
 const utc = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
 const title = "Savitha & Naveen's Nischitartham (Engagement)";
-const desc = 'Engagement ceremony of Savitha and Naveen. Lunch to follow. Dress code: traditional Indian attire. ' + location.href.split('#')[0];
-$('calGoogle').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) +
+const desc = 'Engagement ceremony of Savitha and Naveen. Lunch to follow. ' + location.href.split('#')[0];
+const gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) +
   '&dates=' + utc(SITE.start) + '/' + utc(SITE.end) + '&details=' + encodeURIComponent(desc) + '&location=' + encodeURIComponent(where);
 const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SN//Engagement//EN','BEGIN:VEVENT','UID:savitha-naveen-20270411@engagement',
   'DTSTAMP:' + utc(Date.now()), 'DTSTART:' + utc(SITE.start), 'DTEND:' + utc(SITE.end),
   'SUMMARY:' + title.replace(/[,;]/g, '\\$&'), 'DESCRIPTION:' + desc.replace(/[,;]/g, '\\$&'), 'LOCATION:' + where.replace(/[,;]/g, '\\$&'),
   'END:VEVENT','END:VCALENDAR'].join('\r\n');
-$('calIcs').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
-$('calBtn').addEventListener('click', e => {
-  e.stopPropagation();
-  const open = $('calMenu').hidden;
-  $('calMenu').hidden = !open; $('calBtn').setAttribute('aria-expanded', open);
+const icsHref = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+const cals = [...document.querySelectorAll('.cal')];
+const closeCals = () => cals.forEach(c => { c.querySelector('.cal-menu').hidden = true; c.querySelector('.cal-btn').setAttribute('aria-expanded', 'false'); });
+cals.forEach(c => {
+  c.querySelector('.cal-google').href = gcal;
+  c.querySelector('.cal-ics').href = icsHref;
+  const btn = c.querySelector('.cal-btn'), menu = c.querySelector('.cal-menu');
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = menu.hidden;
+    closeCals();
+    menu.hidden = !open; btn.setAttribute('aria-expanded', open);
+  });
 });
-document.addEventListener('click', () => { $('calMenu').hidden = true; $('calBtn').setAttribute('aria-expanded', 'false'); });
+document.addEventListener('click', closeCals);
 
 /* fade-in */
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => {
@@ -555,6 +571,7 @@ const showThanks = (data, note) => {
     ? 'We are truly delighted that you will be joining us. It will be an honor to welcome you on April 11 and to celebrate this special morning with your blessings. Your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + ' has been received.'
     : 'We appreciate you letting us know. You will be dearly missed, and we are grateful for your blessings.';
   $('thanksNote').textContent = note;
+  $('thanksCal').hidden = !yes;
   form.hidden = true;
   $('thanks').hidden = false;
   $('thanks').focus({preventScroll: true});
