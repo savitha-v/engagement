@@ -366,17 +366,18 @@ const SITE = {
   mapUrl: '',               // Google Maps link to the venue
   rsvpBy: '',               // e.g. 'March 14, 2027'
   contact: '',              // e.g. 'Call or text 256-555-0123'
-  textConfirmations: true,  // set false if text messages are not set up
+  textConfirmations: false,  // set false if text messages are not set up
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
   end: '2027-04-11T13:00:00-05:00'
 };
 
 /* Google Form connection: paste the values the setup script logs. */
 const FORM = {
-  action: '',               // https://docs.google.com/forms/d/e/.../formResponse
-  entries: {                // entry IDs for each question
-    name: '', phone: '', attending: '', adults: '', children: '',
-    dietary: '', message: '', textOk: ''
+  action: 'https://docs.google.com/forms/d/e/1FAIpQLSep3GzpoK9OnJhGbSTGCqe1knUiXqRfehOozuURZN5ASfGozA/formResponse',
+  entries: {
+    name: 'entry.1774374086', phone: 'entry.965083290', attending: 'entry.2109495376',
+    adults: 'entry.1608951281', children: 'entry.515484763', dietary: 'entry.15710301',
+    message: 'entry.234705222', textOk: 'entry.1109836667'
   }
 };
 
