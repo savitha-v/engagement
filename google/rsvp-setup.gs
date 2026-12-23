@@ -128,12 +128,12 @@ function onRsvp(e) {
 function smsText(r) {
   const first = (r.name || '').split(' ')[0] || 'there';
   if (r.attending !== YES) {
-    return 'Hi ' + first + ', thank you for your RSVP to ' + EVENT.couple + "'s engagement. You'll be missed! Reply STOP to opt out.";
+    return EVENT.couple + "'s Engagement: Hi " + first + ", thank you for letting us know. You'll be missed! Reply STOP to opt out.";
   }
   const n = (Number(r.adults) || 1) + (Number(r.children) || 0);
-  return 'Hi ' + first + ', your RSVP for ' + n + ' to ' + EVENT.couple + "'s engagement is confirmed: " +
+  return EVENT.couple + "'s Engagement: Hi " + first + ', your RSVP for ' + n + ' is confirmed: ' +
     EVENT.date + ', ' + EVENT.time + (EVENT.venueName && !/announced/i.test(EVENT.venueName) ? ', ' + EVENT.venueName : '') +
-    (EVENT.websiteUrl ? '. Details: ' + EVENT.websiteUrl : '') + '. Reply STOP to opt out.';
+    '.' + (EVENT.websiteUrl ? ' Details: ' + EVENT.websiteUrl : '') + ' Reply STOP to opt out.';
 }
 
 function sendText(phone, text) {
@@ -171,7 +171,7 @@ function sendReminderTexts() {
     sent[key] = false;
     if (r.attending !== YES || r.textOk !== 'Yes') return;
     const first = (r.name || '').split(' ')[0] || 'there';
-    const res = sendText(r.phone, 'Hi ' + first + ', a reminder: ' + EVENT.couple + "'s engagement is " + EVENT.date + ' at ' + EVENT.time +
+    const res = sendText(r.phone, EVENT.couple + "'s Engagement: Hi " + first + ', a reminder that the engagement is ' + EVENT.date + ' at ' + EVENT.time +
       (EVENT.venueAddress ? ', ' + EVENT.venueName + ', ' + EVENT.venueAddress : '') + '. See you there! Reply STOP to opt out.');
     sent[key] = res.ok;
     logRow([new Date(), r.name || '', r.phone || '', res.ok ? 'Reminder sent' : 'No', res.ok ? '' : res.note]);

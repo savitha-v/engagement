@@ -162,6 +162,8 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
 .contacts span{color:var(--leaf);font-weight:600}
 .contacts a{color:var(--rani);text-decoration:none;white-space:nowrap}
 .contacts a:hover{text-decoration:underline}
+.legal{font-size:13px;margin:14px 0 0;color:var(--soft)}
+.legal a{color:var(--soft)}
 
 /* ---------- motion ---------- */
 .js .reveal{opacity:0;transform:translateY(22px);transition:opacity .9s ease,transform .9s ease}
@@ -294,7 +296,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
         <section id="rsvp" class="reveal">
           <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
           <h2>Kindly RSVP</h2>
-          <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. <span id="smsNote">We'll text you a confirmation.</span></p>
+          <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. <span id="smsNote">We'll text you a confirmation if you ask for one.</span></p>
           <div class="rsvp-box">
             <form id="rsvpForm" novalidate>
               <div><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required><p class="err" id="e-name"></p></div>
@@ -315,7 +317,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
               </div>
               <div id="dietRow"><label for="f-diet">Food allergies <small>(optional)</small></label><input id="f-diet" name="dietary"></div>
               <div><label for="f-msg">A note or blessing for the couple <small>(optional)</small></label><textarea id="f-msg" name="message" rows="3"></textarea></div>
-              <label class="check" for="f-text"><input type="checkbox" id="f-text" name="textOk" checked> Text me an RSVP confirmation and event-day reminders. Message and data rates may apply. Reply STOP to opt out.</label>
+              <label class="check" for="f-text"><input type="checkbox" id="f-text" name="textOk"> <span>Yes, text me an RSVP confirmation and event reminders from Savitha &amp; Naveen's Engagement (up to 4 messages in total). Message and data rates may apply. Reply STOP to opt out or HELP for help. See our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms &amp; Conditions</a>.</span></label>
               <p class="preview" id="previewNote" hidden>Preview only: this copy of the page isn't connected to the Google Form yet, so nothing is sent.</p>
               <div class="btns" style="margin-top:4px"><button class="btn" type="submit" id="sendBtn">Send my RSVP</button></div>
             </form>
@@ -345,6 +347,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
             <li><span>Mrs. Venkatesh</span> <a href="tel:+12565207042">256-520-7042</a></li>
             <li><span>Ms. Savitha Venkatesh</span> <a href="tel:+12566525545">256-652-5545</a></li>
           </ul>
+          <p class="legal"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms &amp; Conditions</a></p>
         </footer>
       </div>
       <div class="end"></div>
@@ -366,7 +369,7 @@ const SITE = {
   mapUrl: '',               // Google Maps link to the venue
   rsvpBy: '',               // e.g. 'March 14, 2027'
   contact: '',              // e.g. 'Call or text 256-555-0123'
-  textConfirmations: false,  // set false if text messages are not set up
+  textConfirmations: false,  // set true once Twilio texting is approved and working
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
   end: '2027-04-11T13:00:00-05:00'
 };
@@ -419,7 +422,7 @@ if (SITE.venueAddress) { $('venueAddr').textContent = SITE.venueAddress; $('venu
 if (SITE.mapUrl) $('venueMap').innerHTML = '<a href="' + esc(SITE.mapUrl) + '">Open in Google Maps</a>';
 if (SITE.rsvpBy) $('rsvpBy').textContent = SITE.rsvpBy;
 if (SITE.contact) $('contact').textContent = 'Questions? ' + SITE.contact;
-if (!SITE.textConfirmations) { $('smsNote').hidden = true; $('f-text').closest('label').hidden = true; }
+if (!SITE.textConfirmations) $('smsNote').hidden = true;
 
 /* schedule, travel, vendors */
 $('scheduleList').innerHTML = SCHEDULE.map(s =>
@@ -575,7 +578,7 @@ form.addEventListener('submit', async e => {
     children: no ? '0' : $('f-kids').value,
     dietary: no ? '' : $('f-diet').value.trim(),
     message: $('f-msg').value.trim(),
-    textOk: SITE.textConfirmations && $('f-text').checked ? 'Yes' : 'No'
+    textOk: $('f-text').checked ? 'Yes' : 'No'
   };
   if (!connected) { showThanks(data, 'Preview only: nothing was sent.'); return; }
   const btn = $('sendBtn');
