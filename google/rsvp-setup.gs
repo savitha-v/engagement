@@ -13,18 +13,22 @@
  *
  * What it does:
  *  - Creates the "RSVP" Google Form and a Google Sheet that collects every answer.
- *  - Every time someone RSVPs (from the website or the form), it texts them a
- *    confirmation if texting is set up (step below). Guests are not asked for email.
+ *  - Every time someone RSVPs (from the website or the form), it emails them a
+ *    confirmation from your Gmail (free; Gmail allows about 100 a day), and texts them
+ *    only if texting is set up (optional step below).
+ *
+ * Already ran setup() before the email question existed? Don't run setup again.
+ * Run "addEmailQuestion" once instead and send Claude the line it logs.
  *
  * Optional texting (Twilio):
  *  - In Project Settings (gear icon) > Script properties, add:
  *      TWILIO_SID    your Twilio Account SID
  *      TWILIO_TOKEN  your Twilio Auth Token
  *      TWILIO_FROM   your Twilio phone number, like +12565550123
- *  - Without these, RSVPs are still recorded in the Sheet; texting is simply skipped.
+ *  - Without these, emails still go out and texting is simply skipped.
  */
 
-// ---- Event details used in the confirmation text. Update as they are finalized. ----
+// ---- Event details used in the confirmation email and text. Update as they are finalized. ----
 const EVENT = {
   couple: 'Savitha & Naveen',
   title: 'Nischitartham (Engagement Ceremony)',
@@ -33,12 +37,15 @@ const EVENT = {
   venueName: 'Venue to be announced',
   venueAddress: '',
   mapUrl: '',
-  websiteUrl: 'https://savitha-v.github.io/engagement/'
+  websiteUrl: 'https://savitha-v.github.io/engagement/',
+  hosts: 'Mr. & Mrs. Venkatesh',
+  senderName: 'Savitha & Naveen'
 };
 
-// Question titles. The website and the texting logic depend on these, so keep them as they are.
+// Question titles. The website and the email logic depend on these, so keep them as they are.
 const Q = {
   name: 'Full name',
+  email: 'Email',
   phone: 'Mobile phone',
   attending: 'Will you join us?',
   adults: 'Adults in party',
@@ -57,10 +64,11 @@ function setup() {
   form.setAllowResponseEdits(false);
   form.setLimitOneResponsePerUser(false);
   form.setShowLinkToRespondAgain(false);
-  form.setConfirmationMessage('Thank you! We have your RSVP.');
+  form.setConfirmationMessage('Thank you! A confirmation is on its way to your email.');
 
   const items = {};
   items.name = form.addTextItem().setTitle(Q.name);
+  items.email = form.addTextItem().setTitle(Q.email);
   items.phone = form.addTextItem().setTitle(Q.phone);
   items.attending = form.addMultipleChoiceItem().setTitle(Q.attending).setChoiceValues([YES, NO]);
   items.adults = form.addTextItem().setTitle(Q.adults);
@@ -72,7 +80,7 @@ function setup() {
   const sheet = SpreadsheetApp.create('Savitha & Naveen Engagement RSVPs');
   form.setDestination(FormApp.DestinationType.SPREADSHEET, sheet.getId());
   const log = sheet.insertSheet('Confirmations sent');
-  log.appendRow(['Time', 'Name', 'Phone', 'Text sent', 'Note']);
+  log.appendRow(['Time', 'Name', 'Email', 'Email sent', 'Text sent', 'Note']);
 
   if (typeof form.setPublished === 'function') form.setPublished(true);
   form.setAcceptingResponses(true);
@@ -106,6 +114,25 @@ function setup() {
   Logger.log('Website settings:\n' + config);
 }
 
+/** Run once if setup() was run before the email question existed. Adds it to the existing Form. */
+function addEmailQuestion() {
+  const form = FormApp.openById(PropertiesService.getScriptProperties().getProperty('FORM_ID'));
+  const find = () => form.getItems().find(i => i.getTitle() === Q.email);
+  if (!find()) {
+    const added = form.addTextItem().setTitle(Q.email);
+    form.moveItem(added.getIndex(), 1);   // right after "Full name"
+  }
+  const resp = find().asTextItem().createResponse('x');
+  const m = form.createResponse().withItemResponse(resp).toPrefilledUrl().match(/entry\.(\d+)=/);
+  form.setConfirmationMessage('Thank you! A confirmation is on its way to your email.');
+  try {
+    const ss = SpreadsheetApp.openById(form.getDestinationId());
+    const log = ss.getSheetByName('Confirmations sent');
+    if (log) log.getRange(1, 1, 1, 6).setValues([['Time', 'Name', 'Email', 'Email sent', 'Text sent', 'Note']]);
+  } catch (err) {}
+  Logger.log('Email question entry: ' + (m ? 'entry.' + m[1] : 'not found'));
+}
+
 /** Runs automatically after every RSVP. */
 function onRsvp(e) {
   const r = {};
@@ -114,7 +141,23 @@ function onRsvp(e) {
     Object.keys(Q).forEach(k => { if (Q[k] === title) r[k] = String(ir.getResponse() || '').trim(); });
   });
   const note = [];
-  let texted = 'No';
+  let emailed = 'No', texted = 'No';
+
+  if (r.email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) {
+    try {
+      MailApp.sendEmail({
+        to: r.email,
+        subject: r.attending === YES
+          ? 'Your RSVP is confirmed: ' + EVENT.couple + ', ' + EVENT.date
+          : 'Thank you for your RSVP: ' + EVENT.couple,
+        htmlBody: confirmationHtml(r),
+        name: EVENT.senderName
+      });
+      emailed = 'Yes';
+    } catch (err) { note.push('Email error: ' + err.message); }
+  } else {
+    note.push('No valid email');
+  }
 
   if (r.textOk === 'Yes' && r.phone) {
     const res = sendText(r.phone, smsText(r));
@@ -122,7 +165,38 @@ function onRsvp(e) {
     if (!res.ok) note.push(res.note);
   }
 
-  logRow([new Date(), r.name || '', r.phone || '', texted, note.join('; ')]);
+  logRow([new Date(), r.name || '', r.email || '', emailed, texted, note.join('; ')]);
+}
+
+function confirmationHtml(r) {
+  const yes = r.attending === YES;
+  const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const first = esc((r.name || '').split(' ')[0] || 'friend');
+  const party = (r.adults || '1') + ' adult' + (r.adults === '1' ? '' : 's') +
+    (r.children && r.children !== '0' ? ', ' + r.children + ' child' + (r.children === '1' ? '' : 'ren') : '');
+  const where = esc(EVENT.venueName) + (EVENT.venueAddress ? '<br>' + esc(EVENT.venueAddress) : '') +
+    (EVENT.mapUrl ? '<br><a href="' + esc(EVENT.mapUrl) + '" style="color:#b0135e">Open in Google Maps</a>' : '');
+  const row = (label, value) =>
+    '<tr><td style="padding:8px 0;color:#9a7a2c;font-weight:bold;font-size:13px;letter-spacing:1px;vertical-align:top;width:120px">' + label +
+    '</td><td style="padding:8px 0;color:#2b2321;font-size:16px">' + value + '</td></tr>';
+  const body = yes
+    ? '<p style="margin:0 0 16px">Dear ' + first + ',</p><p style="margin:0 0 20px">Thank you for your RSVP. We are so happy you will join us!</p>' +
+      '<table role="presentation" style="width:100%;border-collapse:collapse">' +
+      row('WHEN', esc(EVENT.date) + ' at ' + esc(EVENT.time)) + row('WHERE', where) +
+      row('YOUR PARTY', esc(party)) + (r.dietary ? row('ALLERGIES', esc(r.dietary)) : '') +
+      row('AFTER', 'Lunch to follow') + '</table>' +
+      '<p style="margin:20px 0 0;font-style:italic">Your presence and blessings are all we wish for. No boxed gifts, please.</p>'
+    : '<p style="margin:0 0 16px">Dear ' + first + ',</p><p style="margin:0">Thank you for letting us know. You will be missed, and we are grateful for your blessings.</p>';
+  const site = EVENT.websiteUrl ? '<p style="margin:20px 0 0"><a href="' + esc(EVENT.websiteUrl) + '" style="color:#b0135e">Visit the event website</a></p>' : '';
+  return '<div style="background:#f4d6cf;padding:28px 12px;font-family:Georgia,serif">' +
+    '<div style="max-width:560px;margin:0 auto;background:#f8f1ea;border:1px solid #c9a75a;border-radius:16px;padding:32px 28px;color:#2b2321;font-size:16px;line-height:1.6">' +
+    '<p style="text-align:center;color:#9a7a2c;font-weight:bold;letter-spacing:3px;font-size:13px;margin:0">SRI RAMA JAYAM</p>' +
+    '<h1 style="text-align:center;color:#b0135e;font-size:30px;letter-spacing:2px;margin:10px 0 2px">NISCHITARTHAM</h1>' +
+    '<p style="text-align:center;color:#9a7a2c;font-weight:bold;letter-spacing:2px;font-size:13px;margin:0 0 6px">ENGAGEMENT CEREMONY</p>' +
+    '<p style="text-align:center;color:#b0135e;font-size:26px;font-style:italic;margin:0 0 24px">' + esc(EVENT.couple) + '</p>' +
+    body + site +
+    '<p style="margin:28px 0 0">With warm regards,<br><b style="color:#1f4d2e">' + esc(EVENT.hosts) + '</b></p>' +
+    '</div></div>';
 }
 
 function smsText(r) {
@@ -174,7 +248,7 @@ function sendReminderTexts() {
     const res = sendText(r.phone, EVENT.couple + "'s Engagement: Hi " + first + ', a reminder that the engagement is ' + EVENT.date + ' at ' + EVENT.time +
       (EVENT.venueAddress ? ', ' + EVENT.venueName + ', ' + EVENT.venueAddress : '') + '. See you there! Reply STOP to opt out.');
     sent[key] = res.ok;
-    logRow([new Date(), r.name || '', r.phone || '', res.ok ? 'Reminder sent' : 'No', res.ok ? '' : res.note]);
+    logRow([new Date(), r.name || '', r.email || '', '', res.ok ? 'Reminder sent' : 'No', res.ok ? '' : res.note]);
   });
 }
 
