@@ -381,11 +381,11 @@ const SITE = {
 
 /* Google Form connection: paste the values the setup script logs. */
 const FORM = {
-  action: 'https://docs.google.com/forms/d/e/1FAIpQLSep3GzpoK9OnJhGbSTGCqe1knUiXqRfehOozuURZN5ASfGozA/formResponse',
+  action: 'https://docs.google.com/forms/d/e/1FAIpQLSf8nGHEN7QvoP69nd5Mt--mAZ03saQlpXMoTBsDcBBtvkYV0g/formResponse',
   entries: {
-    name: 'entry.1774374086', phone: 'entry.965083290', attending: 'entry.2109495376',
-    adults: 'entry.1608951281', children: 'entry.515484763', dietary: 'entry.15710301',
-    message: 'entry.234705222'
+    name: 'entry.1199338965', phone: 'entry.986776861', attending: 'entry.632911996',
+    adults: 'entry.418341372', children: 'entry.2098629773', dietary: 'entry.1582155910',
+    message: 'entry.1037953388'
   }
 };
 
@@ -554,7 +554,7 @@ const validate = () => {
   const name = $('f-name').value.trim();
   const digits = $('f-phone').value.replace(/\D/g, '');
   const att = form.querySelector('input[name=attending]:checked');
-  const pOk = digits.length === 10 || (digits.length === 11 && digits[0] === '1') || digits.length > 11;
+  const pOk = digits.length >= 10 && digits.length <= 15;   // US numbers, with or without +1, and international numbers
   setErr('name', name ? '' : 'Please enter your name.');
   setErr('phone', pOk ? '' : 'Please enter a mobile number with area code.');
   setErr('attending', att ? '' : 'Please let us know if you can join us.');
