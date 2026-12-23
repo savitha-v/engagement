@@ -554,7 +554,7 @@ const showThanks = (data, note) => {
   $('thanksTitle').textContent = 'Thank you, ' + first;
   $('thanksMsg').textContent = yes
     ? 'We are truly delighted that you will be joining us. It will be an honor to welcome you on April 11 and to celebrate this special morning with your blessings. Your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + ' has been received.'
-    : 'Thank you for letting us know. You will be missed, and we are grateful for your blessings.';
+    : 'We appreciate you letting us know. You will be dearly missed, and we are grateful for your blessings.';
   $('thanksNote').textContent = note;
   form.hidden = true;
   $('thanks').hidden = false;
