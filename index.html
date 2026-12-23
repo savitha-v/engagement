@@ -367,7 +367,6 @@ const SITE = {
   mapUrl: '',               // Google Maps link to the venue
   rsvpBy: 'March 28, 2027',
   contact: '',              // e.g. 'Call or text 256-555-0123'
-  textConfirmations: false,  // set true once Twilio texting is approved and working
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
   end: '2027-04-11T13:00:00-05:00'
 };
@@ -378,7 +377,7 @@ const FORM = {
   entries: {
     name: 'entry.1774374086', phone: 'entry.965083290', attending: 'entry.2109495376',
     adults: 'entry.1608951281', children: 'entry.515484763', dietary: 'entry.15710301',
-    message: 'entry.234705222', textOk: 'entry.1109836667'
+    message: 'entry.234705222'
   }
 };
 
@@ -574,8 +573,7 @@ form.addEventListener('submit', async e => {
     adults: no ? '0' : $('f-adults').value,
     children: no ? '0' : $('f-kids').value,
     dietary: no ? '' : $('f-diet').value.trim(),
-    message: $('f-msg').value.trim(),
-    textOk: 'No'
+    message: $('f-msg').value.trim()
   };
   if (!connected) { showThanks(data, 'Preview only: nothing was sent.'); return; }
   const btn = $('sendBtn');
