@@ -296,14 +296,11 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
         <section id="rsvp" class="reveal">
           <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
           <h2>Kindly RSVP</h2>
-          <p class="note">Please reply by <span id="rsvpBy">the RSVP date</span>. We'll email you a confirmation.</p>
+          <p class="note">Please reply by <span id="rsvpBy">March 28, 2027</span>.</p>
           <div class="rsvp-box">
             <form id="rsvpForm" novalidate>
               <div><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required><p class="err" id="e-name"></p></div>
-              <div class="row">
-                <div><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required><p class="err" id="e-email"></p></div>
-                <div><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(256) 555-0123" required><p class="err" id="e-phone"></p></div>
-              </div>
+              <div><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(256) 555-0123" required><p class="err" id="e-phone"></p></div>
               <fieldset>
                 <legend>Will you join us?</legend>
                 <div class="choices">
@@ -368,7 +365,7 @@ const SITE = {
   venueName: '',            // e.g. 'The Trilogy Hotel, Grand Ballroom'
   venueAddress: '',         // e.g. '123 Main St, Huntsville, AL 35801'
   mapUrl: '',               // Google Maps link to the venue
-  rsvpBy: '',               // e.g. 'March 14, 2027'
+  rsvpBy: 'March 28, 2027',
   contact: '',              // e.g. 'Call or text 256-555-0123'
   textConfirmations: false,  // set true once Twilio texting is approved and working
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
@@ -540,16 +537,13 @@ syncParty();
 const setErr = (id, msg) => { $('e-' + id).textContent = msg; };
 const validate = () => {
   const name = $('f-name').value.trim();
-  const email = $('f-email').value.trim();
-  const eOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
   const digits = $('f-phone').value.replace(/\D/g, '');
   const att = form.querySelector('input[name=attending]:checked');
   const pOk = digits.length === 10 || (digits.length === 11 && digits[0] === '1') || digits.length > 11;
   setErr('name', name ? '' : 'Please enter your name.');
-  setErr('email', eOk ? '' : 'Please enter a valid email address.');
   setErr('phone', pOk ? '' : 'Please enter a mobile number with area code.');
   setErr('attending', att ? '' : 'Please let us know if you can join us.');
-  const first = !name ? 'f-name' : !eOk ? 'f-email' : !pOk ? 'f-phone' : !att ? 'f-yes' : null;
+  const first = !name ? 'f-name' : !pOk ? 'f-phone' : !att ? 'f-yes' : null;
   if (first) $(first).focus();
   return !first;
 };
@@ -557,9 +551,9 @@ const validate = () => {
 const showThanks = (data, note) => {
   const yes = data.attending === 'Joyfully accepts';
   const first = data.name.split(' ')[0];
-  $('thanksTitle').textContent = yes ? 'See you there, ' + first + '!' : 'Thank you, ' + first;
+  $('thanksTitle').textContent = 'Thank you, ' + first;
   $('thanksMsg').textContent = yes
-    ? 'We have your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + '. A confirmation is on its way to ' + data.email + '.'
+    ? 'We are truly delighted that you will be joining us. It will be an honor to welcome you on April 11 and to celebrate this special morning with your blessings. Your RSVP for ' + data.adults + ' adult' + (data.adults === '1' ? '' : 's') + (data.children !== '0' ? ' and ' + data.children + ' child' + (data.children === '1' ? '' : 'ren') : '') + ' has been received.'
     : 'Thank you for letting us know. You will be missed, and we are grateful for your blessings.';
   $('thanksNote').textContent = note;
   form.hidden = true;
@@ -575,7 +569,6 @@ form.addEventListener('submit', async e => {
   const no = $('f-no').checked;
   const data = {
     name: $('f-name').value.trim(),
-    email: $('f-email').value.trim(),
     phone: $('f-phone').value.trim(),
     attending: form.querySelector('input[name=attending]:checked').value,
     adults: no ? '0' : $('f-adults').value,
