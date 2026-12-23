@@ -1,0 +1,19 @@
+{
+  "name": "evite-sender",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sends the engagement evite on WhatsApp to a contact list, one batch at a time.",
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "practice": "node server.js --practice",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "whatsapp-web.js": "^1.34.8"
+  }
+}

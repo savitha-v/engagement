@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Evite sender</title>
+<style>
+  :root {
+    --blush: #fbecec; --ivory: #fffaf3; --pink: #b3125a; --pink-dark: #8c0d46; --gold: #a9853a;
+    --green: #2c6a3a; --ink: #2a2422; --muted: #6d615b; --line: #ead9c6; --red: #a12a1f; --amber: #8a5a00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--blush); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; max-width: 980px; margin: 0 auto; padding: 22px 20px 6px; }
+  h1 { font: 700 30px/1.2 Georgia, "Times New Roman", serif; color: var(--pink); margin: 0; }
+  h1 small { display: block; font: 400 15px/1.4 system-ui, sans-serif; color: var(--muted); margin-top: 4px; }
+  main { max-width: 980px; margin: 0 auto; padding: 8px 20px 60px; }
+  .card { background: var(--ivory); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 18px 20px; margin-top: 16px; }
+  h2 { font: 700 20px/1.3 Georgia, serif; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
+  h2 .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pink); color: #fff; font: 700 15px system-ui, sans-serif; }
+  h3 { font: 700 16px/1.3 system-ui, sans-serif; margin: 14px 0 6px; }
+  p { margin: 6px 0; }
+  .hint { color: var(--muted); font-size: 14px; }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .busy { color: var(--pink-dark); font-weight: 600; }
+  button { font: inherit; border-radius: 8px; border: 1px solid var(--gold); background: #fff; color: var(--ink); padding: 8px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #fdf3e3; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 700; }
+  button.primary:hover:not(:disabled) { background: var(--pink-dark); }
+  button.big { font-size: 18px; padding: 12px 22px; }
+  button.link { border: 0; background: none; padding: 0; color: var(--pink-dark); text-decoration: underline; font-size: inherit; }
+  button.small { padding: 3px 9px; font-size: 13px; }
+  textarea, input[type=text], input[type=number] { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: #fff; color: var(--ink); }
+  textarea:focus, input:focus, button:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+  textarea { min-height: 230px; resize: vertical; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  td.num { color: var(--muted); width: 36px; }
+  td.phone, td.when, td.acts { white-space: nowrap; }
+  td.who { min-width: 140px; }
+  td.acts { text-align: right; }
+  .chip { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 13px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+  .chip.wait { background: #f2ece6; color: var(--muted); }
+  .chip.now { background: #fde7f0; color: var(--pink-dark); border-color: #f2b7cf; }
+  .chip.good { background: #e3f1e5; color: var(--green); }
+  .chip.warn { background: #fdf0d2; color: var(--amber); }
+  .chip.bad { background: #fbe1de; color: var(--red); }
+  .note { border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; border: 1px solid; }
+  .note.good { background: #e9f4ea; border-color: #b9d8bd; color: #1f4f2b; }
+  .note.bad { background: #fbe6e3; border-color: #ecb5ae; color: #7c1d14; }
+  .note.info { background: #fdf3dc; border-color: #ecd49a; color: #5f4200; }
+  .two { display: grid; grid-template-columns: 1fr 300px; gap: 20px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .bubble { background: #dcf8c6; border-radius: 10px; padding: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.15); align-self: start; }
+  .bubble img { display: block; width: 100%; max-height: 330px; object-fit: cover; object-position: center 22%; border-radius: 7px; }
+  .bubble .words { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; padding: 6px 4px 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  .row input[type=text] { flex: 1 1 260px; width: auto; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .filters button.on { background: var(--pink); border-color: var(--pink); color: #fff; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--pink-dark); font-weight: 600; }
+  .pace { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 18px; margin-top: 10px; }
+  .pace label { font-size: 14px; color: var(--muted); }
+  .pace .pair { display: flex; gap: 6px; align-items: center; }
+  .pace input { width: 80px; }
+  .confirm { background: #fdf3dc; border: 1px solid #ecd49a; border-radius: 8px; padding: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 15px; }
+  label.check input { margin-top: 4px; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(680px, 92vw); background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.3); display: none; z-index: 5; }
+  #toast.bad { background: #7c1d14; }
+  .tablewrap { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .tablewrap th { position: sticky; top: 0; background: #fbf4ea; }
+  code { background: #f4ebde; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Send the evite<small>Savitha &amp; Naveen&rsquo;s Nischitartham, by WhatsApp, one batch at a time</small></h1>
+  <div class="row" style="margin:0">
+    <button data-act="open-log">Open the log</button>
+    <button data-act="open-folder">Open my folder</button>
+    <button data-act="quit">Quit</button>
+  </div>
+</header>
+<main>
+  <div id="banner"></div>
+
+  <section class="card">
+    <h2><span class="n">1</span> WhatsApp</h2>
+    <div id="wa"><p class="hint">Starting.</p></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">2</span> Your list</h2>
+    <div id="list"></div>
+    <div class="row">
+      <button data-act="choose">Choose a list file (Excel or CSV)</button>
+      <input type="file" id="file" accept=".xlsx,.csv,.txt,.tsv" hidden>
+      <span class="hint">The file needs a column of names and a column of phone numbers. The first tab of an Excel file is read.</span>
+    </div>
+    <details id="pasteBox">
+      <summary>Or paste a list</summary>
+      <p class="hint">In your spreadsheet, select the names and phone numbers, copy them, and paste them here.</p>
+      <textarea id="paste" style="min-height:120px" placeholder="Name&#9;Phone&#10;Asha Rao&#9;(256) 555-0101"></textarea>
+      <div class="row"><button data-act="use-paste">Use what I pasted</button></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">3</span> Your message</h2>
+    <div class="two">
+      <div>
+        <textarea id="msg" spellcheck="true" aria-label="Message that goes under the evite picture"></textarea>
+        <p class="hint">Write <code>{name}</code> where the person&rsquo;s name should go. It is saved as you type. <span id="msgInfo"></span></p>
+      </div>
+      <div>
+        <div class="hint" id="previewFor" style="margin-bottom:6px"></div>
+        <div class="bubble"><div id="picture"></div><div class="words" id="preview"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">4</span> Test first</h2>
+    <p>Send the evite to your own number, or to yours and one more, to see exactly what guests will get. A test never counts as sent.</p>
+    <div class="row">
+      <input type="text" id="testNumbers" placeholder="Your number, for example 256-555-0100" aria-label="Phone numbers for the test, separated by commas">
+      <button data-act="test" id="testButton">Send a test</button>
+    </div>
+    <div id="test"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">5</span> Send</h2>
+    <div id="send"></div>
+    <details id="paceBox">
+      <summary>Pace</summary>
+      <p class="hint">A slow, uneven pace is what keeps WhatsApp from treating the evites as bulk messages. These are the recommended settings.</p>
+      <div class="pace">
+        <div><label for="batchSize">People in a batch</label><div class="pair"><input type="number" id="batchSize"></div></div>
+        <div><label>Seconds between messages</label><div class="pair"><input type="number" id="gapMinSec" aria-label="Fewest seconds between messages"> to <input type="number" id="gapMaxSec" aria-label="Most seconds between messages"></div></div>
+        <div><label>Minutes between batches</label><div class="pair"><input type="number" id="breakMinMin" aria-label="Fewest minutes between batches"> to <input type="number" id="breakMaxMin" aria-label="Most minutes between batches"></div></div>
+      </div>
+      <div class="row"><button data-act="save-pace">Save the pace</button></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Everyone on your list</h2>
+    <div class="filters" id="filters"></div>
+    <div id="people"></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = '__TOKEN__';
+  var local = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  if (!local) {
+    document.querySelector('main').innerHTML = '<section class="card"><p>This page only works on your own computer, when the evite sender is running.</p></section>';
+    return;
+  }
+
+  var S = null;            // the latest state from the sender
+  var filter = 'all';
+  var confirming = false;
+  var msgDirty = false, msgTimer = null;
+  var testTouched = false, paceLoaded = false;
+  var closed = false, misses = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function setHtml(id, html) { var el = $(id); if (el.__html !== html) { el.innerHTML = html; el.__html = html; } }
+  function people(n) { return n === 1 ? '1 person' : n + ' people'; }
+  function when(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  var toastTimer = null;
+  function toast(text, bad) {
+    var t = $('toast'); t.textContent = text; t.className = bad ? 'bad' : ''; t.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = 'none'; }, bad ? 12000 : 5000);
+  }
+
+  function api(name, body) {
+    var opts = { method: body === undefined ? 'GET' : 'POST', headers: { 'x-evite-sender': KEY } };
+    if (body !== undefined) { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    return fetch('/api/' + name, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || 'Something went wrong.');
+        if (data.state) { S = data.state; render(); }
+        return data;
+      });
+    });
+  }
+  function act(name, body, okText) {
+    return api(name, body === undefined ? {} : body).then(function (d) { if (okText) toast(okText); return d; }, function (e) { toast(e.message, true); throw e; });
+  }
+
+  function refresh() {
+    if (closed) return;
+    api('state').then(function (state) { S = state; misses = 0; render(); }, function () { misses++; if (misses >= 3) renderBanner(); });
+  }
+
+  // ---- drawing ------------------------------------------------------------
+
+  var CHIP = {
+    waiting: ['Waiting', 'wait'], checking: ['Checking the number', 'now'], sending: ['Sending', 'now'],
+    sent: ['Sent', 'good'], not_on_whatsapp: ['Not on WhatsApp', 'warn'], skipped: ['Skipped', 'warn'],
+    failed: ['Failed, not sent', 'bad'], unsure: ['Unsure, check the chat', 'bad']
+  };
+  function chip(status) { var c = CHIP[status] || [status, 'wait']; return '<span class="chip ' + c[1] + '">' + esc(c[0]) + '</span>'; }
+
+  function renderBanner() {
+    var h = '';
+    if (closed) h += '<div class="note info">The sender is closed. You can close this tab.</div>';
+    else if (misses >= 3) h += '<div class="note bad">The sender is not running. Start it again with the &ldquo;Send evites&rdquo; file, then reload this page.</div>';
+    if (S && S.practice) h += '<div class="note info"><b>Practice mode.</b> This uses a stand-in for WhatsApp. Nothing is sent to anyone.</div>';
+    if (S && S.damaged) h += '<div class="note bad">' + esc(S.damaged) + '</div>';
+    if (S && S.logBlocked) h += '<div class="note info">The log file is open in another program, so it cannot be updated right now. Close it there and it will catch up. Nothing is lost.</div>';
+    setHtml('banner', h);
+  }
+
+  function renderWa() {
+    var w = S.whatsapp, h;
+    if (w.status === 'ready') {
+      h = '<p class="ok"><b>Connected</b>' + (w.meDisplay ? ' as ' + esc(w.meDisplay) : '') + '.</p>' +
+        '<p class="hint">Leave the separate WhatsApp window open, and do not type in it while a batch is going out. Keep the laptop open and plugged in. ' +
+        '<button class="link" data-act="unlink">Unlink this computer from WhatsApp</button></p>';
+    } else if (w.status === 'scan') {
+      h = '<p><b>Link your WhatsApp.</b> A separate ' + esc(w.browser || 'Chrome') + ' window with WhatsApp has opened on this computer, showing a square code.</p>' +
+        '<p>On your phone, open WhatsApp, tap the three dots (on an iPhone, Settings), tap <b>Linked devices</b>, then <b>Link a device</b>, and point the phone at the code.</p>' +
+        '<p class="hint">You do this only the first time.</p>';
+    } else if (w.status === 'starting' || w.status === 'loading') {
+      h = '<p class="busy">' + esc(w.detail || 'Working.') + '</p>';
+    } else {
+      h = '<p class="' + (w.status === 'error' || w.status === 'closed' ? 'bad' : '') + '">' + esc(w.detail || 'WhatsApp is not connected.') + '</p>' +
+        '<div class="row"><button class="primary" data-act="connect">Connect WhatsApp</button></div>';
+    }
+    setHtml('wa', h);
+  }
+
+  function renderList() {
+    var L = S.list, h = '';
+    if (L.error) h += '<div class="note bad">' + esc(L.error) + '</div>';
+    if (!L.source) {
+      h += '<p>No list yet. Choose your list file below.</p>';
+    } else {
+      h += '<p><b>' + people(L.count) + '</b> ready to send to, from <code>' + esc(L.source.name) + '</code> (saved ' + esc(when(new Date(L.source.savedAt).toISOString())) + ').</p>';
+      if (L.count) {
+        h += '<p class="hint">Names are read from &ldquo;' + esc(L.columns.name || 'no name column') + '&rdquo; and numbers from &ldquo;' + esc(L.columns.phone) + '&rdquo;. A number without a + is read as a US number.</p>';
+      }
+      var real = L.problems.filter(function (p) { return p.line > 0; });
+      if (real.length) {
+        h += '<div class="note info"><b>' + (real.length === 1 ? '1 row is' : real.length + ' rows are') + ' left out</b> until fixed in your file:</div>' +
+          '<table><tr><th>Row</th><th>Name</th><th>As typed</th><th>Why</th></tr>' +
+          real.map(function (p) { return '<tr><td class="num">' + p.line + '</td><td>' + esc(p.name) + '</td><td>' + esc(p.raw) + '</td><td>' + esc(p.problem) + '</td></tr>'; }).join('') + '</table>';
+      } else if (!L.count && L.problems.length) {
+        h += '<div class="note bad">' + esc(L.problems[0].problem) + '.</div>';
+      }
+    }
+    setHtml('list', h);
+  }
+
+  function renderMessage() {
+    var m = S.message, box = $('msg');
+    if (!msgDirty && document.activeElement !== box && box.value !== m.text) box.value = m.text;
+    setHtml('previewFor', 'How it will look' + (m.previewFor ? ' for ' + esc(m.previewFor) : '') + ':');
+    setHtml('picture', S.image.ok ? '<img src="/evite.jpg" alt="The evite picture that will be sent">' : '<p class="bad" style="padding:8px">' + esc(S.image.error) + '</p>');
+    setHtml('preview', esc(m.preview));
+    var info = m.preview.length + ' of ' + m.limit + ' characters.';
+    if (m.preview.length > m.limit) info = '<span class="bad">Too long: ' + info + '</span>';
+    if (m.nameless) info += ' ' + people(m.nameless) + ' on your list ' + (m.nameless === 1 ? 'has' : 'have') + ' no name; for them, the line with {name} is left out.';
+    setHtml('msgInfo', info);
+  }
+
+  function renderTest() {
+    var box = $('testNumbers');
+    if (!testTouched && !box.value && S.whatsapp.meDisplay) box.value = S.whatsapp.meDisplay;
+    $('testButton').disabled = S.run.phase !== 'idle' || !!S.run.whyNot;
+    var h = '';
+    if (S.run.phase === 'testing') h += '<p class="busy">Sending the test.</p>';
+    else if (S.run.notice && S.run.notice.kind === 'test') h += '<div class="note ' + (/^Test sent/.test(S.run.notice.text) ? 'good' : 'bad') + '">' + esc(S.run.notice.text) + '</div>';
+    if (S.run.phase === 'idle' && S.run.whyNot && S.whatsapp.status === 'ready') h += '<p class="bad">' + esc(S.run.whyNot) + '</p>';
+    setHtml('test', h);
+  }
+
+  function batchTable(phones) {
+    var byPhone = {};
+    S.people.forEach(function (p) { byPhone[p.phone] = p; });
+    return '<table><tr><th></th><th>Name</th><th>Number</th><th>Result</th></tr>' + phones.map(function (ph, i) {
+      var p = byPhone[ph] || { name: '', display: '+' + ph, status: 'waiting' };
+      return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(p.name || '(no name)') + '</td><td class="phone">' + esc(p.display) + '</td><td>' + chip(p.status) + '</td></tr>';
+    }).join('') + '</table>';
+  }
+
+  function renderSend() {
+    var r = S.run, h = '', n = r.nextBatch.length;
+    if (r.notice && r.notice.kind !== 'test') h += '<div class="note ' + (r.notice.kind === 'stopped' ? 'bad' : 'good') + '">' + esc(r.notice.text) + '</div>';
+    if (r.phase !== 'idle') confirming = false;
+
+    if (r.phase === 'sending' || r.phase === 'waiting') {
+      var line;
+      if (r.stopRequested) line = 'Stopping after this message.';
+      else if (r.current) line = (r.current.step === 'checking' ? 'Checking the number for ' : 'Sending to ') + esc(r.current.name || 'the next person') + '.';
+      else line = 'Next message in <span data-until="' + r.until + '"></span>.';
+      h += '<p class="busy">' + line + '</p>' + batchTable(r.batch) +
+        '<div class="row"><button data-act="stop"' + (r.stopRequested ? ' disabled' : '') + '>Stop after this message</button></div>';
+    } else if (r.phase === 'break') {
+      h += '<p class="busy">The next batch starts by itself in <span data-until="' + r.until + '"></span>.</p>' + batchTable(r.batch) +
+        '<div class="row"><button data-act="stop">Stop here</button></div>';
+    } else if (r.phase === 'testing') {
+      h += '<p class="hint">A test is going out. The next batch can be sent when it is done.</p>';
+    } else if (!n) {
+      h += S.list.count ? '<p class="ok"><b>Everyone on your list has a result.</b> Nobody is waiting.</p>' : '<p class="hint">Choose your list first.</p>';
+    } else {
+      var cool = r.nextAllowedAt > Date.now();
+      h += '<h3>Next batch: ' + people(n) + '</h3>' +
+        '<table><tr><th></th><th>Name</th><th>Number</th></tr>' + r.nextBatch.map(function (p, i) {
+          return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(p.name || '(no name)') + '</td><td class="phone">' + esc(p.display) + '</td></tr>';
+        }).join('') + '</table>';
+      if (r.whyNot) h += '<p class="bad">' + esc(r.whyNot) + '</p>';
+      if (confirming && !r.whyNot && !cool) {
+        h += '<div class="confirm"><b>Send the evite to ' + (n === 1 ? 'this 1 person' : 'these ' + n + ' people') + ' now?</b>' +
+          '<button class="primary" data-act="send-yes">Yes, send</button><button data-act="send-no">Not yet</button></div>';
+      } else {
+        h += '<div class="row"><button class="primary big" data-act="send-ask"' + (r.whyNot || cool ? ' disabled' : '') + '>Send to ' + (n === 1 ? 'this 1' : 'these ' + n) + '</button>' +
+          (cool ? '<span class="hint">Ready in <span data-until="' + r.nextAllowedAt + '"></span>. The pause between batches is on purpose.</span>' : '') + '</div>';
+      }
+    }
+    if (r.phase !== 'testing') {
+      h += '<label class="check"><input type="checkbox" data-act="keep"' + (r.keepGoing ? ' checked' : '') + '> <span>Keep going by itself after each batch, with a pause of ' +
+        S.settings.breakMinMin + ' to ' + S.settings.breakMaxMin + ' minutes in between. Leave this off to look at each batch before it goes.</span></label>';
+    }
+    setHtml('send', h);
+  }
+
+  function renderPace() {
+    if (paceLoaded) return;
+    ['batchSize', 'gapMinSec', 'gapMaxSec', 'breakMinMin', 'breakMaxMin'].forEach(function (k) {
+      var el = $(k); el.value = S.settings[k]; el.min = S.limits[k][0]; el.max = S.limits[k][1];
+    });
+    paceLoaded = true;
+  }
+
+  var FILTERS = [['all', 'Everyone'], ['waiting', 'Waiting'], ['sent', 'Sent'], ['not_on_whatsapp', 'Not on WhatsApp'], ['look', 'Needs a look']];
+  function bucket(p) {
+    if (p.status === 'sent') return 'sent';
+    if (p.status === 'not_on_whatsapp') return 'not_on_whatsapp';
+    if (p.status === 'waiting' || p.status === 'checking' || p.status === 'sending') return 'waiting';
+    return 'look';
+  }
+
+  function renderPeople() {
+    var c = S.list.counts, total = S.people.length, idle = S.run.phase === 'idle';
+    setHtml('filters', FILTERS.map(function (f) {
+      var n = f[0] === 'all' ? total : c[f[0]];
+      return '<button class="small' + (filter === f[0] ? ' on' : '') + '" data-act="filter" data-filter="' + f[0] + '">' + f[1] + ' (' + n + ')</button>';
+    }).join(''));
+    var rows = S.people.filter(function (p) { return filter === 'all' || bucket(p) === filter; });
+    var h = '';
+    if (filter === 'not_on_whatsapp' && rows.length) {
+      h += '<div class="row" style="margin:0 0 10px"><button class="small" data-act="copy-list">Copy these names and numbers</button><button class="small" data-act="save-list">Save them as a file</button><span class="hint">These are the people who need a text instead.</span></div>';
+    }
+    if (!rows.length) h += '<p class="hint">' + (total ? 'Nobody here.' : 'Your list will show here.') + '</p>';
+    else {
+      h += '<div class="tablewrap"><table><tr><th></th><th>Name</th><th>Number</th><th>Result</th><th>When</th><th></th></tr>' + rows.map(function (p, i) {
+        var actions = '';
+        if (idle) {
+          if (p.status === 'waiting') actions = '<button class="small" data-act="skip" data-phone="' + p.phone + '">Leave out</button>';
+          else if (p.status === 'unsure') actions = '<button class="small" data-act="mark-sent" data-phone="' + p.phone + '">It arrived</button> <button class="small" data-act="clear" data-phone="' + p.phone + '">Try again</button>';
+          else if (p.status !== 'sent') actions = '<button class="small" data-act="clear" data-phone="' + p.phone + '">Try again</button>';
+        }
+        return '<tr><td class="num">' + (i + 1) + '</td><td class="who">' + esc(p.name || '(no name)') + '</td><td class="phone">' + esc(p.display) + '</td><td>' + chip(p.status) +
+          (p.detail ? '<div class="hint">' + esc(p.detail) + '.</div>' : '') + '</td><td class="hint when">' + esc(when(p.at)) + '</td><td class="acts">' + actions + '</td></tr>';
+      }).join('') + '</table></div>';
+    }
+    setHtml('people', h);
+  }
+
+  function render() {
+    if (!S) return;
+    renderBanner(); renderWa(); renderList(); renderMessage(); renderTest(); renderSend(); renderPace(); renderPeople(); tick();
+  }
+
+  // Countdowns tick on their own, so the buttons around them are not redrawn every second.
+  function tick() {
+    var now = Date.now();
+    document.querySelectorAll('[data-until]').forEach(function (el) {
+      var t = clock(Number(el.getAttribute('data-until')) - now);
+      if (el.textContent !== t) el.textContent = t;
+    });
+  }
+
+  // ---- buttons ------------------------------------------------------------
+
+  function notOnWhatsApp() { return S.people.filter(function (p) { return p.status === 'not_on_whatsapp'; }); }
+
+  function sendFile(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return toast('That file is too large to be a contact list.', true);
+    var reader = new FileReader();
+    reader.onload = function () {
+      var bytes = new Uint8Array(reader.result), bin = '';
+      for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      act('list', { name: file.name, base64: btoa(bin) }).then(function () { toast('Now using ' + file.name + ': ' + people(S.list.count) + '.'); }, function () {});
+    };
+    reader.onerror = function () { toast('That file could not be opened.', true); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b || b.disabled || b.tagName === 'INPUT') return;
+    var a = b.getAttribute('data-act'), phone = b.getAttribute('data-phone');
+    if (a === 'connect') act('connect');
+    else if (a === 'unlink') { if (b.getAttribute('data-sure')) act('unlink'); else { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to unlink'; } }
+    else if (a === 'choose') $('file').click();
+    else if (a === 'use-paste') { var text = $('paste').value; if (!text.trim()) return toast('Paste your list in the box first.', true); act('list', { text: text }).then(function () { $('paste').value = ''; $('pasteBox').open = false; toast('Now using what you pasted: ' + people(S.list.count) + '.'); }, function () {}); }
+    else if (a === 'test') { testTouched = true; act('test', { numbers: $('testNumbers').value }).catch(function () {}); }
+    else if (a === 'send-ask') { confirming = true; renderSend(); }
+    else if (a === 'send-no') { confirming = false; renderSend(); }
+    else if (a === 'send-yes') { confirming = false; act('send', { phones: S.run.nextBatch.map(function (p) { return p.phone; }) }).catch(function () { renderSend(); }); }
+    else if (a === 'stop') act('stop');
+    else if (a === 'save-pace') act('settings', { batchSize: $('batchSize').value, gapMinSec: $('gapMinSec').value, gapMaxSec: $('gapMaxSec').value, breakMinMin: $('breakMinMin').value, breakMaxMin: $('breakMaxMin').value }, 'Pace saved.').then(function () { paceLoaded = false; renderPace(); }, function () {});
+    else if (a === 'filter') { filter = b.getAttribute('data-filter'); renderPeople(); }
+    else if (a === 'skip' || a === 'clear' || a === 'mark-sent') act(a, { phone: phone });
+    else if (a === 'open-log') act('open', { what: 'log' });
+    else if (a === 'open-folder') act('open', { what: 'folder' });
+    else if (a === 'copy-list') {
+      var lines = notOnWhatsApp().map(function (p) { return (p.name || '') + '\t' + p.display; }).join('\n');
+      navigator.clipboard.writeText(lines).then(function () { toast('Copied. Paste it wherever you like.'); }, function () { toast('Could not copy. Use "Save them as a file" instead.', true); });
+    } else if (a === 'save-list') {
+      var csv = '\uFEFFName,Phone\r\n' + notOnWhatsApp().map(function (p) { return '"' + (p.name || '').replace(/"/g, '""') + '","' + p.display + '"'; }).join('\r\n') + '\r\n';
+      var link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'not-on-whatsapp.csv';
+      document.body.appendChild(link); link.click(); link.remove();
+    } else if (a === 'quit') {
+      if (S && S.run.phase !== 'idle' && !b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'A batch is going out. Press again to quit'; return; }
+      api('quit', {}).then(function () { closed = true; renderBanner(); }, function () { closed = true; renderBanner(); });
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.id === 'file') { sendFile(t.files[0]); t.value = ''; }
+    else if (t.getAttribute('data-act') === 'keep') act('keep-going', { on: t.checked });
+  });
+
+  $('msg').addEventListener('input', function () {
+    msgDirty = true; clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () {
+      var text = $('msg').value;
+      api('message', { text: text }).then(function () { if ($('msg').value === text) msgDirty = false; }, function (e) { toast(e.message, true); });
+    }, 500);
+  });
+  $('testNumbers').addEventListener('input', function () { testTouched = true; });
+
+  refresh();
+  setInterval(refresh, 1000);
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>

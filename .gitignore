@@ -1,0 +1,22 @@
+# This repository is public. Nothing private goes in it.
+node_modules/
+evite-sender/package-lock.json
+
+# Contact lists, in any form. The only spreadsheets allowed here are the
+# made-up example and the made-up test files.
+*.csv
+*.xlsx
+*.xls
+*.vcf
+!evite-sender/contacts-example.csv
+!evite-sender/test/fixtures/*.xlsx
+
+# Everything the evite sender keeps. Its own folder is outside the repository,
+# but these names are refused here as well.
+sender-memory.json
+sender-trouble.txt
+whatsapp-link/
+.wwebjs_auth/
+.wwebjs_cache/
+evite-sender/evite.jpg
+evite-sender/HOW TO START.txt
