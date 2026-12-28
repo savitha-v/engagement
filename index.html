@@ -391,11 +391,10 @@ const SITE = {
   venueAddress: '',         // e.g. '123 Main St, Huntsville, AL 35801'
   mapUrl: '',               // Google Maps link to the venue
   rsvpBy: 'March 28, 2027',  // the date guests see: "Please reply by March 28, 2027."
-  rsvpCloses: 'December 1, 2026',   // TEMPORARY, for a live test of the closed page on December 28, 2026. Put '' back afterward.
-                             // rsvpCloses is the last day the page takes RSVPs. Leave it '' to close after rsvpBy; fill it in
-                             // only to close on another day without changing the date guests see. After that day the page
-                             // shows a closed note instead of the form. The Google Form closes itself after RSVP_LAST_DAY
-                             // in the script: keep the two the same.
+  rsvpCloses: '',            // the last day the page takes RSVPs. Leave it '' to close after rsvpBy; fill it in only to
+                             // close on another day without changing the date guests see. After that day the page shows
+                             // a closed note instead of the form. The Google Form closes itself after RSVP_LAST_DAY in
+                             // the script: keep the two the same.
   contact: '',              // e.g. 'Call or text 256-555-0123'
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
   end: '2027-04-11T13:00:00-05:00'
