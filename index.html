@@ -390,8 +390,12 @@ const SITE = {
   venueName: '',            // e.g. 'The Trilogy Hotel, Grand Ballroom'
   venueAddress: '',         // e.g. '123 Main St, Huntsville, AL 35801'
   mapUrl: '',               // Google Maps link to the venue
-  rsvpBy: 'March 28, 2027',  // the last day to RSVP. After it, the page shows a closed note instead of the form.
-                             // The Google Form closes itself on the same day (RSVP_LAST_DAY in the script): keep the two the same.
+  rsvpBy: 'March 28, 2027',  // the date guests see: "Please reply by March 28, 2027."
+  rsvpCloses: 'December 1, 2026',   // TEMPORARY, for a live test of the closed page on December 28, 2026. Put '' back afterward.
+                             // rsvpCloses is the last day the page takes RSVPs. Leave it '' to close after rsvpBy; fill it in
+                             // only to close on another day without changing the date guests see. After that day the page
+                             // shows a closed note instead of the form. The Google Form closes itself after RSVP_LAST_DAY
+                             // in the script: keep the two the same.
   contact: '',              // e.g. 'Call or text 256-555-0123'
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
   end: '2027-04-11T13:00:00-05:00'
@@ -567,18 +571,20 @@ const syncParty = () => {
 form.addEventListener('change', syncParty);
 syncParty();
 
-/* RSVPs close at midnight, Central time, at the end of SITE.rsvpBy, when the Google Form
-   also stops taking replies. A closed Form cannot tell this page so, which is why the page
-   keeps the date itself. */
-const lastDay = (() => {
+/* RSVPs close at midnight, Central time, at the end of SITE.rsvpCloses (or of SITE.rsvpBy when
+   rsvpCloses is empty), when the Google Form also stops taking replies. A closed Form cannot
+   tell this page so, which is why the page keeps the date itself. The closed note still shows
+   the date guests were given, SITE.rsvpBy. */
+const parseDay = text => {
   const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const s = String(SITE.rsvpBy || '').trim();
+  const s = String(text || '').trim();
   let y, m, d, x;
   if ((x = s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/))) { m = months.indexOf(x[1].toLowerCase()) + 1; d = +x[2]; y = +x[3]; }
   else if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
   if (!(y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return '';
   return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-})();
+};
+const lastDay = parseDay(SITE.rsvpCloses) || parseDay(SITE.rsvpBy);
 const todayCentral = () => {
   const parts = {};
   new Intl.DateTimeFormat('en-US', {timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit'})
