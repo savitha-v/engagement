@@ -152,6 +152,7 @@ fieldset{border:0;margin:0;padding:0}
 .thanks .lotus{width:70px;margin:0 auto 6px;color:var(--rani)}
 .thanks p{margin:0 auto 12px;max-width:30em;font-size:18px}
 .thanks .btns{margin-top:18px}
+#closed h3{font-size:clamp(48px,9cqw,96px)}  /* keeps "Thank you" on one line on a phone */
 
 /* ---------- vendors ---------- */
 .vendors{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
@@ -307,7 +308,7 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
         <section id="rsvp" class="reveal">
           <div class="orn" aria-hidden="true"><svg width="40" height="26" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/></svg></div>
           <h2>Kindly RSVP</h2>
-          <p class="note">Please reply by <span id="rsvpBy">March 28, 2027</span>.</p>
+          <p class="note" id="rsvpNote">Please reply by <span id="rsvpBy">March 28, 2027</span>.</p>
           <div class="rsvp-box">
             <form id="rsvpForm" novalidate>
               <div><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required><p class="err" id="e-name"></p></div>
@@ -345,6 +346,11 @@ footer .contact{color:var(--soft);font-size:15px;margin:0 0 6px}
                   </div>
                 </div>
                 <button class="btn ghost" type="button" id="again">Send another RSVP</button></div>
+            </div>
+            <div class="thanks" id="closed" hidden>
+              <svg class="lotus" viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M22 28C16 22 16 10 22 2c6 8 6 20 0 26Z"/><path d="M22 28C14 26 8 18 8 9c7 2 12 8 14 19Z"/><path d="M22 28c8-2 14-10 14-19-7 2-12 8-14 19Z"/><path d="M22 28C12 29 3 24 1 17c8-1 15 3 21 11Z"/><path d="M22 28c10 1 19-4 21-11-8-1-15 3-21 11Z"/></svg>
+              <h3>Thank you</h3>
+              <p>RSVPs are now closed. If you still need to reach us, please call or text us at the numbers below.</p>
             </div>
           </div>
         </section>
@@ -384,7 +390,8 @@ const SITE = {
   venueName: '',            // e.g. 'The Trilogy Hotel, Grand Ballroom'
   venueAddress: '',         // e.g. '123 Main St, Huntsville, AL 35801'
   mapUrl: '',               // Google Maps link to the venue
-  rsvpBy: 'March 28, 2027',
+  rsvpBy: 'March 28, 2027',  // the last day to RSVP. After it, the page shows a closed note instead of the form.
+                             // The Google Form closes itself on the same day (RSVP_LAST_DAY in the script): keep the two the same.
   contact: '',              // e.g. 'Call or text 256-555-0123'
   start: '2027-04-11T09:00:00-05:00',   // ceremony start (Central Time)
   end: '2027-04-11T13:00:00-05:00'
@@ -560,6 +567,32 @@ const syncParty = () => {
 form.addEventListener('change', syncParty);
 syncParty();
 
+/* RSVPs close at midnight, Central time, at the end of SITE.rsvpBy, when the Google Form
+   also stops taking replies. A closed Form cannot tell this page so, which is why the page
+   keeps the date itself. */
+const lastDay = (() => {
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const s = String(SITE.rsvpBy || '').trim();
+  let y, m, d, x;
+  if ((x = s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/))) { m = months.indexOf(x[1].toLowerCase()) + 1; d = +x[2]; y = +x[3]; }
+  else if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+  if (!(y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return '';
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+})();
+const todayCentral = () => {
+  const parts = {};
+  new Intl.DateTimeFormat('en-US', {timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit'})
+    .formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+  return parts.year + '-' + parts.month + '-' + parts.day;
+};
+const rsvpClosed = () => !!lastDay && todayCentral() > lastDay;
+const showClosed = () => {
+  $('rsvpNote').textContent = 'The last day to reply was ' + SITE.rsvpBy + '.';
+  form.hidden = true; $('thanks').hidden = true;
+  $('closed').hidden = false;
+};
+if (rsvpClosed()) showClosed();
+
 const setErr = (id, msg) => { $('e-' + id).textContent = msg; };
 const validate = () => {
   const name = $('f-name').value.trim();
@@ -592,6 +625,7 @@ const showThanks = (data, note) => {
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
+  if (rsvpClosed()) { showClosed(); return; }   // the page was left open past the last day
   if (!validate()) return;
   const no = $('f-no').checked;
   const data = {
@@ -619,6 +653,7 @@ form.addEventListener('submit', async e => {
 });
 
 $('again').addEventListener('click', () => {
+  if (rsvpClosed()) { showClosed(); return; }
   form.reset(); syncParty();
   $('thanks').hidden = true; form.hidden = false;
   $('f-name').focus();
