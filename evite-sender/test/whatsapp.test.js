@@ -68,6 +68,24 @@ test('send: the picture goes with the message under it, HD, without marking chat
   assert.deepEqual(calls[0].options, { caption: 'Dear Asha,', sendSeen: false, sendMediaAsHd: true, waitUntilMsgSent: true });
 });
 
+test('send: a reminder with no picture goes as a plain message', async () => {
+  const calls = [];
+  const wa = linked({
+    sendMessage: async (chatId, content, options) => {
+      calls.push({ chatId, content, options });
+      return { id: { _serialized: 'true_12565550101@c.us_DEF' }, to: { _serialized: '12565550101@c.us' }, ack: 1 };
+    },
+  });
+  wa.lib = { MessageMedia: { fromFilePath: () => assert.fail('no picture should be read') } };
+  for (const noPicture of [null, undefined, '']) {
+    const r = await wa.send('12565550101@c.us', noPicture, 'Dear Asha,\n\nSee you on Sunday.');
+    assert.deepEqual(r, { messageId: 'true_12565550101@c.us_DEF', to: '12565550101@c.us', ack: 1 });
+  }
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].content, 'Dear Asha,\n\nSee you on Sunday.');
+  assert.deepEqual(calls[0].options, { sendSeen: false, parseVCards: false, linkPreview: false, waitUntilMsgSent: true });
+});
+
 test('send: no message back, or a message marked failed, is an error', async () => {
   await assert.rejects(() => linked({ sendMessage: async () => undefined }).send('1@c.us', '/x.jpg', 'hi'), /gave no message back/);
   await assert.rejects(

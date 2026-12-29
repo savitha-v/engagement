@@ -158,14 +158,7 @@ function firstSheetPath(zip) {
   return 'xl/worksheets/sheet1.xml';
 }
 
-/** Returns the first sheet as rows of trimmed text cells, with empty rows left out. */
-function readXlsxRows(buffer) {
-  if (!isXlsx(buffer)) throw new Error('This is not an Excel workbook');
-  const zip = openZip(buffer);
-  const sheetXml = zip.read(firstSheetPath(zip));
-  if (sheetXml === null) throw new Error('No sheet was found in this Excel workbook');
-  const strings = sharedStrings(zip.read('xl/sharedStrings.xml'));
-  const rows = sheetRows(sheetXml, strings);
+function cleanRows(rows) {
   const out = [];
   for (let i = 0; i < rows.length; i++) {
     const cells = Array.from(rows[i] || [], (c) => (c === undefined ? '' : String(c).replace(/\s+/g, ' ').trim()));
@@ -174,4 +167,40 @@ function readXlsxRows(buffer) {
   return out;
 }
 
-module.exports = { isXlsx, readXlsxRows };
+/** Returns the first sheet as rows of trimmed text cells, with empty rows left out. */
+function readXlsxRows(buffer) {
+  if (!isXlsx(buffer)) throw new Error('This is not an Excel workbook');
+  const zip = openZip(buffer);
+  const sheetXml = zip.read(firstSheetPath(zip));
+  if (sheetXml === null) throw new Error('No sheet was found in this Excel workbook');
+  const strings = sharedStrings(zip.read('xl/sharedStrings.xml'));
+  return cleanRows(sheetRows(sheetXml, strings));
+}
+
+/** Every sheet of the workbook, in its own order, as [{ name, rows }]. A sheet that cannot be read is left out. */
+function readXlsxSheets(buffer) {
+  if (!isXlsx(buffer)) throw new Error('This is not an Excel workbook');
+  const zip = openZip(buffer);
+  const workbook = zip.read('xl/workbook.xml') || '';
+  const rels = zip.read('xl/_rels/workbook.xml.rels') || '';
+  const targets = new Map();
+  const relRe = /<(?:\w+:)?Relationship\b[^>]*>/g;
+  let m;
+  while ((m = relRe.exec(rels))) {
+    const target = attribute(m[0], 'Target') || '';
+    targets.set(attribute(m[0], 'Id'), target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, ''));
+  }
+  const strings = sharedStrings(zip.read('xl/sharedStrings.xml'));
+  const sheets = [];
+  const sheetRe = /<(?:\w+:)?sheet\b[^>]*>/g;
+  while ((m = sheetRe.exec(workbook))) {
+    const file = targets.get((/\sr:id="([^"]*)"/.exec(m[0]) || [])[1]);
+    const xml = file ? zip.read(file) : null;
+    if (xml === null) continue;
+    sheets.push({ name: decodeXml(attribute(m[0], 'name') || ''), rows: cleanRows(sheetRows(xml, strings)) });
+  }
+  if (!sheets.length) sheets.push({ name: '', rows: readXlsxRows(buffer) });
+  return sheets;
+}
+
+module.exports = { isXlsx, readXlsxRows, readXlsxSheets };

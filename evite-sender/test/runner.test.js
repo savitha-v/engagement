@@ -36,15 +36,20 @@ function setup(listText, opts) {
       return { messageId: 'm' + this.sent.length, to: id, ack: 1 };
     },
   };
-  const runner = new Runner({
-    wa,
-    store,
-    getContacts: () => state.contacts,
-    getMessage: () => state.message,
-    getImage: () => ({ path: '/tmp/evite.jpg' }),
-    getSettings: () => state.settings,
-    timeScale: 1e7, // every wait is over at once
-  });
+  const runner = new Runner(
+    Object.assign(
+      {
+        wa,
+        store,
+        getContacts: () => state.contacts,
+        getMessage: () => state.message,
+        getImage: () => ({ path: '/tmp/evite.jpg' }),
+        getSettings: () => state.settings,
+        timeScale: 1e7, // every wait is over at once
+      },
+      o.deps || {}
+    )
+  );
   return { dir, store, wa, runner, state };
 }
 
@@ -68,9 +73,9 @@ test('a batch: everyone gets the picture with their own name, and the log shows 
   assert.equal(t.runner.notice.kind, 'done');
   assert.match(t.runner.notice.text, /3 sent.*Everyone on the list now has a result/);
   const log = fs.readFileSync(t.store.files.log, 'utf8');
-  assert.match(log, /When,Name,Phone,Result,Details/);
-  assert.equal((log.match(/,Sent,/g) || []).length, 3);
-  assert.match(log, /Asha Rao,\+1 \(256\) 555-0101,Sent/);
+  assert.match(log, /When,Name,Phone,Message,Result,Details/);
+  assert.equal((log.match(/,Evite,Sent,/g) || []).length, 3);
+  assert.match(log, /Asha Rao,\+1 \(256\) 555-0101,Evite,Sent/);
   assert.throws(() => t.runner.sendBatch([]), /nobody left/);
 });
 
@@ -115,7 +120,7 @@ test('someone who is not on WhatsApp is recorded, and the batch goes on', async 
   assert.equal(t.wa.sent.length, 4);
   assert.equal(t.store.statuses().get('12565550102').result, 'not_on_whatsapp');
   assert.match(t.runner.notice.text, /4 sent, 1 not on WhatsApp/);
-  assert.match(fs.readFileSync(t.store.files.log, 'utf8'), /Bala,\+1 \(256\) 555-0102,Not on WhatsApp/);
+  assert.match(fs.readFileSync(t.store.files.log, 'utf8'), /Bala,\+1 \(256\) 555-0102,Evite,Not on WhatsApp/);
 });
 
 test('if WhatsApp has a different number for someone, they are skipped, not sent to', async () => {
@@ -284,4 +289,124 @@ test('the log guards cells that a spreadsheet would read as formulas', async () 
   t.runner.sendBatch(phones(t.runner));
   await idle(t.runner);
   assert.match(fs.readFileSync(t.store.files.log, 'utf8'), /"'=HYPERLINK\(""http:\/\/x""\)"/);
+});
+
+// ---- reminders ---------------------------------------------------------------
+
+const YES_1 = { id: 'yes-1', group: 'yes', label: 'Yes reminder 1', picture: false, sample: { rsvp: { adults: 2, children: 1 } } };
+const RSVP_1 = { id: 'rsvp-1', group: 'rsvp', label: 'RSVP reminder 1', picture: true, sample: {} };
+const EXTRAS = { eventDate: 'Sunday, April 11, 2027', rsvpBy: 'March 28, 2027' };
+
+test('a reminder for a guest who said yes: no picture, their own party, and its own record', async () => {
+  let send = YES_1;
+  const t = setup(FIVE, {
+    message: 'Dear {name},\n\nWe cannot wait to see {party} on {event_date}. Your RSVP is for {count}.',
+    deps: { getSend: () => send, getExtras: () => EXTRAS },
+  });
+  t.state.contacts = t.state.contacts.slice(0, 2).map((c, i) => Object.assign({}, c, { rsvp: i ? { adults: 1, children: 0 } : { adults: 2, children: 1 } }));
+  t.runner.sendBatch(phones(t.runner));
+  await idle(t.runner);
+  assert.equal(t.wa.sent.length, 2);
+  assert.equal(t.wa.sent[0].image, null, 'a reminder for guests who said yes goes without the picture');
+  assert.equal(t.wa.sent[0].caption, 'Dear Asha,\n\nWe cannot wait to see you and your 2 guests on Sunday, April 11, 2027. Your RSVP is for 2 adults and 1 child.');
+  assert.equal(t.wa.sent[1].caption, 'Dear Bala,\n\nWe cannot wait to see you on Sunday, April 11, 2027. Your RSVP is for 1 adult.');
+  assert.match(t.runner.notice.text, /2 sent.*Everyone this reminder goes to now has a result/);
+
+  // The reminder has its own record: it does not count as the evite, or as another reminder.
+  assert.equal(t.store.statuses('yes-1').size, 2);
+  assert.equal(t.store.statuses('evite').size, 0);
+  assert.equal(t.store.statuses('yes-2').size, 0);
+  assert.match(fs.readFileSync(t.store.files.log, 'utf8'), /Asha,\+1 \(256\) 555-0101,Yes reminder 1,Sent/);
+
+  // Nobody gets the same reminder twice, but the next reminder is still theirs to get.
+  assert.throws(() => t.runner.sendBatch(phones(t.runner)), /nobody left/);
+  send = Object.assign({}, YES_1, { id: 'yes-2', label: 'Yes reminder 2' });
+  assert.equal(phones(t.runner).length, 2);
+});
+
+test('a reminder to RSVP goes with the picture when that is switched on, and is kept apart from the evite', async () => {
+  const t = setup(FIVE, { message: 'Dear {name},\n\nPlease reply by {rsvp_by}.', deps: { getSend: () => RSVP_1, getExtras: () => EXTRAS } });
+  // The evite went out earlier; that must not stop the reminder.
+  for (const c of t.state.contacts) t.store.addEvent({ phone: c.phone, name: c.name, result: 'sent' });
+  t.runner.sendBatch(phones(t.runner));
+  await idle(t.runner);
+  assert.equal(t.wa.sent.length, 5);
+  assert.equal(t.wa.sent[0].image, '/tmp/evite.jpg');
+  assert.equal(t.wa.sent[0].caption, 'Dear Asha,\n\nPlease reply by March 28, 2027.');
+  assert.equal(t.store.statuses('rsvp-1').get('12565550101').send, 'rsvp-1');
+  assert.equal(t.store.statuses('evite').get('12565550101').send, undefined, 'the evite keeps its plain record');
+});
+
+test('a reminder waits for its reason to clear, but a test of it does not', async () => {
+  let block = 'Choose the replies file first, so the sender knows who has replied.';
+  const t = setup(FIVE, { message: 'Dear {name}, see you on {event_date}.', deps: { getSend: () => RSVP_1, getExtras: () => EXTRAS, getBlock: () => block } });
+  assert.equal(t.runner.whyNot(), block);
+  assert.throws(() => t.runner.sendBatch(phones(t.runner)), /Choose the replies file first/);
+  assert.equal(t.runner.whyNot(true), '');
+  t.runner.sendTest(['256-555-0100']);
+  await idle(t.runner);
+  assert.equal(t.wa.sent.length, 1);
+  assert.equal(t.store.statuses('rsvp-1').size, 0, 'a test never counts as sent');
+  assert.equal(t.store.tests('rsvp-1').length, 1);
+  assert.equal(t.store.tests('evite').length, 0);
+  block = '';
+  t.runner.sendBatch(phones(t.runner));
+  await idle(t.runner);
+  assert.equal(t.wa.sent.length, 6);
+});
+
+test('a message with words the sender cannot fill in, or a note in square brackets, is not sent', async () => {
+  const t = setup(FIVE, { message: 'Dear {name}, we will see {party} at [venue].', deps: { getSend: () => RSVP_1, getExtras: () => EXTRAS } });
+  assert.throws(() => t.runner.sendBatch(phones(t.runner)), /has \{party\} in it, which the sender cannot fill in for Asha/);
+  t.state.message = 'Dear {name}, we will see you at [venue].';
+  assert.throws(() => t.runner.sendBatch(phones(t.runner)), /still has \[venue\] in it/);
+  assert.throws(() => t.runner.sendTest(['256-555-0100']), /still has \[venue\] in it/);
+  t.state.message = 'Dear {name}, reply by {rsvp_by}.';
+  const noDates = setup(FIVE, { message: t.state.message, deps: { getSend: () => RSVP_1, getExtras: () => ({ eventDate: '', rsvpBy: '' }) } });
+  assert.throws(() => noDates.runner.sendBatch(phones(noDates.runner)), /\{rsvp_by\}/);
+  assert.equal(t.wa.sent.length + noDates.wa.sent.length, 0);
+});
+
+test('a test of a reminder: a made-up party for a stranger, the real name for someone on the list', async () => {
+  const everyone = parseContacts(FIVE).contacts;
+  const t = setup(FIVE, {
+    message: 'Dear {name}, we cannot wait to see {party}.',
+    deps: { getSend: () => YES_1, getExtras: () => EXTRAS, getEveryone: () => everyone },
+  });
+  // Only Asha said yes; Bala is on the list but has not replied.
+  t.state.contacts = [Object.assign({}, everyone[0], { rsvp: { adults: 1, children: 0 } })];
+  t.runner.sendTest(['256-555-0101', '256-555-0102', '256-555-0177']);
+  await idle(t.runner);
+  assert.deepEqual(t.wa.sent.map((m) => m.caption), [
+    'Dear Asha, we cannot wait to see you.',
+    'Dear Bala, we cannot wait to see you and your 2 guests.',
+    'Dear Test, we cannot wait to see you and your 2 guests.',
+  ]);
+  assert.equal(t.store.statuses('yes-1').size, 0);
+});
+
+test('a text with no picture may be longer than a caption, up to its own limit', async () => {
+  const long = 'Dear {name},\n' + 'x'.repeat(1500);
+  const text = setup(FIVE, { message: long, deps: { getSend: () => YES_1 } });
+  text.state.contacts = text.state.contacts.slice(0, 1).map((c) => Object.assign({}, c, { rsvp: { adults: 1, children: 0 } }));
+  text.runner.sendBatch(phones(text.runner));
+  await idle(text.runner);
+  assert.equal(text.wa.sent.length, 1);
+  const picture = setup(FIVE, { message: long, deps: { getSend: () => RSVP_1 } });
+  assert.throws(() => picture.runner.sendBatch(phones(picture.runner)), /too long to go under a picture/);
+  const huge = setup(FIVE, { message: 'x'.repeat(5000), deps: { getSend: () => YES_1 } });
+  assert.throws(() => huge.runner.sendBatch(phones(huge.runner)), /too long \(5000 characters/);
+});
+
+test('results from before there were reminders still count as the evite', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evite-test-'));
+  fs.writeFileSync(
+    path.join(dir, 'sender-memory.json'),
+    JSON.stringify({ version: 1, events: [{ at: '2027-01-05T15:00:00.000Z', phone: '12565550101', name: 'Asha', result: 'sent', detail: '' }] })
+  );
+  const t = setup(FIVE, { store: new Store(dir) });
+  assert.deepEqual(phones(t.runner).slice(0, 1), ['12565550102']);
+  assert.equal(t.store.statuses('evite').size, 1);
+  assert.equal(t.store.statuses('rsvp-1').size, 0);
+  assert.match(t.store.logRows()[1].join('|'), /Asha\|\+1 \(256\) 555-0101\|Evite\|Sent/);
 });

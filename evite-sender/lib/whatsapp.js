@@ -4,9 +4,10 @@
  * The link to WhatsApp.
  *
  * It opens WhatsApp Web in its own Chrome window and, through the
- * whatsapp-web.js library, hands WhatsApp a phone number, the picture, and the
- * message directly. Nothing is clicked or typed on the screen, so there is no
- * pointer that could land on the wrong thing.
+ * whatsapp-web.js library, hands WhatsApp a phone number, the message, and
+ * the picture (when the message has one) directly. Nothing is clicked or
+ * typed on the screen, so there is no pointer that could land on the wrong
+ * thing.
  *
  * Status: off | starting | scan | loading | ready | closed | error
  */
@@ -195,20 +196,26 @@ class WhatsApp extends EventEmitter {
     return { id: `${user}@c.us`, digits: user };
   }
 
-  /** Sends the picture with the message under it to one chat, and waits for WhatsApp to take it. */
+  /**
+   * Sends one message to one chat and waits for WhatsApp to take it: the
+   * picture with the words under it, or, when imagePath is empty, the words alone.
+   */
   async send(chatId, imagePath, caption) {
     if (this.status !== 'ready' || !this.client) throw new Error('WhatsApp is not connected');
-    const media = this.lib.MessageMedia.fromFilePath(imagePath);
-    const message = await withTimeout(
-      this.client.sendMessage(chatId, media, {
-        caption,
-        sendSeen: false, //        do not mark her unread chats as read
-        sendMediaAsHd: true, //    keep the tall evite sharp
-        waitUntilMsgSent: true, // come back only when WhatsApp has taken the message
-      }),
-      SEND_TIMEOUT_MS,
-      'WhatsApp did not confirm the message in time'
-    );
+    const sending = imagePath
+      ? this.client.sendMessage(chatId, this.lib.MessageMedia.fromFilePath(imagePath), {
+          caption,
+          sendSeen: false, //        do not mark her unread chats as read
+          sendMediaAsHd: true, //    keep the tall evite sharp
+          waitUntilMsgSent: true, // come back only when WhatsApp has taken the message
+        })
+      : this.client.sendMessage(chatId, String(caption), {
+          sendSeen: false,
+          parseVCards: false, //     the words are a message, never a contact card
+          linkPreview: false, //     no preview card: building one is a step that can fail before the send
+          waitUntilMsgSent: true,
+        });
+    const message = await withTimeout(sending, SEND_TIMEOUT_MS, 'WhatsApp did not confirm the message in time');
     if (!message) throw new Error('WhatsApp gave no message back');
     if (message.ack === -1) throw new Error('WhatsApp marked the message as failed');
     return {

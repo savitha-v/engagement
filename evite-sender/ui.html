@@ -76,11 +76,17 @@
   .tablewrap { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .tablewrap th { position: sticky; top: 0; background: #fbf4ea; }
   code { background: #f4ebde; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+  .scroll { overflow-x: auto; }
+  table.sends tr.group td { background: #fbf4ea; color: var(--muted); font-size: 13px; font-weight: 600; }
+  table.sends tr.on td { background: #fdeef4; }
+  table.sends td { vertical-align: middle; }
+  .bubble.plain { max-width: 300px; }
+  select { font: inherit; font-size: 14px; max-width: 250px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; color: var(--ink); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Send the evite<small>Savitha &amp; Naveen&rsquo;s Nischitartham, by WhatsApp, one batch at a time</small></h1>
+  <h1>Evite sender<small>The evite and its reminders for Savitha &amp; Naveen&rsquo;s Nischitartham, by WhatsApp, one batch at a time</small></h1>
   <div class="row" style="margin:0">
     <button data-act="open-log">Open the log</button>
     <button data-act="open-folder">Open my folder</button>
@@ -112,22 +118,45 @@
   </section>
 
   <section class="card">
-    <h2><span class="n">3</span> Your message</h2>
+    <h2><span class="n">3</span> What to send</h2>
+    <p>Choose the evite or one of its reminders. Everything below this box (the message, the test, and the send button) then belongs to the one you chose.</p>
+    <div id="sends"></div>
+
+    <h3>RSVP replies</h3>
+    <div id="replies"></div>
+    <div id="repliesMore"></div>
+    <div class="row">
+      <button data-act="choose-replies">Choose the replies file</button>
+      <input type="file" id="repliesFile" accept=".xlsx,.csv" hidden>
+      <span class="hint">In your RSVP sheet in Google Sheets, click File, then Download, then Microsoft Excel (.xlsx), and choose that file here. Download a fresh copy on the day you send a reminder.</span>
+    </div>
+
+    <h3>The dates</h3>
+    <div id="dates"></div>
+    <div class="row">
+      <button data-act="open-dates">Change the dates</button>
+      <span class="hint">This opens a small text file. Change a date there, save the file, and this page follows within a few seconds.</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">4</span> <span id="msgTitle">Your message</span></h2>
     <div class="two">
       <div>
-        <textarea id="msg" spellcheck="true" aria-label="Message that goes under the evite picture"></textarea>
-        <p class="hint">Write <code>{name}</code> where the person&rsquo;s name should go. It is saved as you type. <span id="msgInfo"></span></p>
+        <textarea id="msg" spellcheck="true" aria-label="The message that is sent"></textarea>
+        <p class="hint"><span id="msgHelp"></span> It is saved as you type. <span id="msgInfo"></span></p>
+        <div id="pictureChoice"></div>
       </div>
       <div>
         <div class="hint" id="previewFor" style="margin-bottom:6px"></div>
-        <div class="bubble"><div id="picture"></div><div class="words" id="preview"></div></div>
+        <div class="bubble" id="bubble"><div id="picture"></div><div class="words" id="preview"></div></div>
       </div>
     </div>
   </section>
 
   <section class="card">
-    <h2><span class="n">4</span> Test first</h2>
-    <p>Send the evite to your own number, or to yours and one more, to see exactly what guests will get. A test never counts as sent.</p>
+    <h2><span class="n">5</span> Test first</h2>
+    <p id="testIntro"></p>
     <div class="row">
       <input type="text" id="testNumbers" placeholder="Your number, for example 256-555-0100" aria-label="Phone numbers for the test, separated by commas">
       <button data-act="test" id="testButton">Send a test</button>
@@ -136,11 +165,11 @@
   </section>
 
   <section class="card">
-    <h2><span class="n">5</span> Send</h2>
+    <h2><span class="n">6</span> Send</h2>
     <div id="send"></div>
     <details id="paceBox">
       <summary>Pace</summary>
-      <p class="hint">A slow, uneven pace is what keeps WhatsApp from treating the evites as bulk messages. These are the recommended settings.</p>
+      <p class="hint">A slow, uneven pace is what keeps WhatsApp from treating your messages as bulk messages. These are the recommended settings.</p>
       <div class="pace">
         <div><label for="batchSize">People in a batch</label><div class="pair"><input type="number" id="batchSize"></div></div>
         <div><label>Seconds between messages</label><div class="pair"><input type="number" id="gapMinSec" aria-label="Fewest seconds between messages"> to <input type="number" id="gapMaxSec" aria-label="Most seconds between messages"></div></div>
@@ -151,7 +180,7 @@
   </section>
 
   <section class="card">
-    <h2>Everyone on your list</h2>
+    <h2 id="peopleTitle">Everyone on your list</h2>
     <div class="filters" id="filters"></div>
     <div id="people"></div>
   </section>
@@ -171,14 +200,23 @@
   var S = null;            // the latest state from the sender
   var filter = 'all';
   var confirming = false;
-  var msgDirty = false, msgTimer = null;
+  var msgDirty = false, msgTimer = null, msgSend = null; // msgSend: whose message the box is showing
   var testTouched = false, paceLoaded = false;
   var closed = false, misses = 0;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // The words as WhatsApp will show them: *stars* make bold, _underscores_ make italics.
+  function whatsappHtml(text) {
+    return esc(text)
+      .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=$|[\s.,;:!?)])/gm, '$1<b>$2</b>')
+      .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=$|[\s.,;:!?)])/gm, '$1<i>$2</i>');
+  }
   function setHtml(id, html) { var el = $(id); if (el.__html !== html) { el.innerHTML = html; el.__html = html; } }
   function people(n) { return n === 1 ? '1 person' : n + ' people'; }
+  function days(n) { return n === 1 ? '1 day' : n + ' days'; }
+  function isEvite() { return S.send.group === 'evite'; }
+  function what() { return isEvite() ? 'the evite' : 'this reminder'; }
   function when(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -224,6 +262,16 @@
     if (S && S.practice) h += '<div class="note info"><b>Practice mode.</b> This uses a stand-in for WhatsApp. Nothing is sent to anyone.</div>';
     if (S && S.damaged) h += '<div class="note bad">' + esc(S.damaged) + '</div>';
     if (S && S.logBlocked) h += '<div class="note info">The log file is open in another program, so it cannot be updated right now. Close it there and it will catch up. Nothing is lost.</div>';
+    if (S && !closed) {
+      var due = S.sends.filter(function (x) { return x.state === 'today' && !x.off && !(x.sent > 0 && x.waiting === 0); });
+      if (due.length) {
+        var elsewhere = due.filter(function (x) { return x.id !== S.send.id; });
+        var titles = due.map(function (x) { return 'the ' + esc(x.title.charAt(0).toLowerCase() + x.title.slice(1)); });
+        var listed = titles.length < 3 ? titles.join(' and ') : titles.slice(0, -1).join(', ') + ', and ' + titles[titles.length - 1];
+        h += '<div class="note info"><b>Planned for today:</b> ' + listed + '.' +
+          (!elsewhere.length ? ' It is the one chosen in step 3.' : due.length === 1 ? ' Choose it in step 3.' : ' Choose each one in step 3, one after the other.') + '</div>';
+      }
+    }
     setHtml('banner', h);
   }
 
@@ -268,26 +316,134 @@
     setHtml('list', h);
   }
 
+  var GROUPS = { rsvp: 'Reminders to RSVP, for guests who have not replied', yes: 'Reminders for guests who said yes' };
+
+  function dayChip(x) {
+    if (x.sent > 0 && x.waiting === 0) return '<span class="chip good">Done</span>';
+    if (x.off) return '<span class="chip wait">Switched off</span>';
+    if (x.state === 'today') return '<span class="chip now">Planned for today</span>';
+    if (x.state === 'future') return '<span class="chip wait">In ' + days(x.away) + '</span>';
+    if (x.state === 'past') return '<span class="chip warn">' + (x.away === -1 ? 'Was planned for yesterday' : 'Was planned ' + days(-x.away) + ' ago') + '</span>';
+    return '';
+  }
+
+  function renderSends() {
+    var idle = S.run.phase === 'idle', last = '';
+    var h = '<div class="scroll"><table class="sends"><tr><th>What</th><th>Planned day</th><th>Goes to</th><th>So far</th><th></th></tr>';
+    S.sends.forEach(function (x) {
+      if (x.group !== last && GROUPS[x.group]) h += '<tr class="group"><td colspan="5">' + GROUPS[x.group] + '</td></tr>';
+      last = x.group;
+      var on = x.id === S.send.id, day, goes;
+      if (x.group === 'evite') day = '<span class="hint">Whenever you are ready</span>';
+      else if (x.state === 'unreadable') day = '<span class="chip bad">The date cannot be read</span>';
+      else day = esc(x.planned) + ' ' + dayChip(x) + (x.note ? '<div class="hint">' + esc(x.note) + '</div>' : '');
+      if (x.group === 'evite') goes = 'Everyone on your list: ' + people(x.people);
+      else if (x.needsReplies) goes = '<span class="hint">Needs the replies file</span>';
+      else if (!x.people) goes = 'Nobody right now' + (x.leftOut ? '<div class="hint">On your list: ' + esc(x.leftOut) + '.</div>' : '');
+      else goes = people(x.people) + (x.group === 'yes' ? ' who said yes' : ' with no reply yet');
+      var soFar = x.people || x.sent ? x.sent + ' sent, ' + x.waiting + ' waiting' : '';
+      h += '<tr' + (on ? ' class="on"' : '') + '><td class="who"><b>' + esc(x.title) + '</b></td><td>' + day + '</td><td>' + goes + '</td><td>' + soFar + '</td><td class="acts">' +
+        (on ? '<span class="chip now">Chosen</span>' : '<button class="small" data-act="choose-send" data-id="' + x.id + '"' + (idle ? '' : ' disabled') + '>Choose</button>') + '</td></tr>';
+    });
+    h += '</table></div><p class="hint">Guests who declined get no reminders. A reminder to RSVP goes only to guests this sender has sent the evite to. Nobody gets the same reminder twice.</p>';
+    setHtml('sends', h);
+  }
+
+  function renderReplies() {
+    var R = S.replies, h = '';
+    if (R.error) h += '<div class="note bad">' + esc(R.error) + '</div>';
+    if (!R.source) {
+      h += '<p>No replies file yet. The reminders need it, so that each one goes only to the right guests. The evite does not need it.</p>';
+    } else if (R.loaded) {
+      var c = R.counts, n = c.yes + c.no + c.unclear;
+      h += '<p><b>' + (n === 1 ? '1 reply' : n + ' replies') + '</b> in <code>' + esc(R.source.name) + '</code>, chosen ' + esc(R.age) + ' ago: ' +
+        c.yes + ' said yes, ' + c.no + ' declined' + (c.unclear ? ', and ' + c.unclear + ' could not be read as yes or no' : '') + '. ' +
+        (c.onList === n ? 'All of them are from people on your list.' : c.onList + ' of them ' + (c.onList === 1 ? 'is' : 'are') + ' from people on your list.') +
+        (c.repeated ? ' ' + (c.repeated === 1 ? '1 number' : c.repeated + ' numbers') + ' replied more than once; the latest reply counts.' : '') + '</p>';
+      if (!n) h += '<div class="note bad">This file has no replies in it. If guests have replied, check that you chose the download from your RSVP sheet.</div>';
+      if (R.stale) h += '<div class="note bad">This file was chosen ' + esc(R.age) + ' ago. Download a fresh copy from your RSVP sheet before you send a reminder, so that nobody who has replied since then gets the wrong one.</div>';
+      else if (R.oldWhenChosen) h += '<div class="note info">The file you chose was already ' + esc(R.oldWhenChosen) + ' old. If it is an earlier download, download a fresh copy from your RSVP sheet and choose that one instead.</div>';
+    }
+    setHtml('replies', h);
+
+    // The tables are drawn apart from the line above, whose "chosen ... ago" changes by the minute,
+    // so that a list she has open to choose from is not redrawn under her.
+    var more = '';
+    if (R.loaded) {
+      if (R.unmatched.length) {
+        var one = R.unmatched.length === 1, idle = S.run.phase === 'idle';
+        var guests = R.noReply.slice().sort(function (x, y) { return (x.name || '').localeCompare(y.name || ''); });
+        var options = '<option value="">Choose a guest</option>' + guests.map(function (g) { return '<option value="' + g.phone + '">' + esc((g.name || '(no name)') + ', ' + g.display) + '</option>'; }).join('');
+        more += '<div class="note info"><b>' + (one ? '1 reply is from a number that is' : R.unmatched.length + ' replies are from numbers that are') + ' not on your list.</b> ' +
+          'If ' + (one ? 'it' : 'one') + ' belongs to a guest on your list (a husband replied for his wife, or a guest used another phone), choose that guest beside it, and the sender will count it as that guest&rsquo;s reply from then on. ' +
+          'Until then, that guest counts as not having replied.</div>' +
+          '<div class="tablewrap" style="max-height:300px"><table><tr><th>Row</th><th>Name on the RSVP</th><th>Number on the RSVP</th><th>Reply</th><th>Whose reply is it?</th></tr>' +
+          R.unmatched.map(function (u) {
+            return '<tr><td class="num">' + u.line + '</td><td>' + esc(u.name) + '</td><td class="phone">' + esc(u.display) + '</td><td>' + esc(u.reply) + '</td><td>' +
+              '<select data-act="link-reply" data-key="' + u.key + '" aria-label="Whose reply is this?"' + (idle && guests.length ? '' : ' disabled') + '>' + options + '</select></td></tr>';
+          }).join('') + '</table></div>';
+      }
+      if (R.linked.length) {
+        more += '<details><summary>' + (R.linked.length === 1 ? '1 reply' : R.linked.length + ' replies') + ' came from another phone than the one on your list</summary>' +
+          '<table><tr><th>Guest on your list</th><th>Name on the RSVP</th><th>Number on the RSVP</th><th>Reply</th><th>Matched</th><th></th></tr>' +
+          R.linked.map(function (u) {
+            return '<tr><td>' + esc(u.name || '(no name)') + '<div class="hint">' + esc(u.display) + '</div></td><td>' + esc(u.replyName) + '</td><td class="phone">' + esc(u.replyDisplay) + '</td><td>' + esc(u.reply) + '</td><td>' +
+              (u.by === 'hand' ? 'By you' : 'By name') + '</td><td class="acts">' + (u.by === 'hand' ? '<button class="small" data-act="unlink-reply" data-key="' + u.key + '">Undo</button>' : '') + '</td></tr>';
+          }).join('') + '</table></details>';
+      }
+      if (R.problems.length) {
+        more += '<details><summary>' + (R.problems.length === 1 ? '1 row' : R.problems.length + ' rows') + ' in the replies file could not be used</summary>' +
+          '<table><tr><th>Row</th><th>Name</th><th>As typed</th><th>Why</th></tr>' +
+          R.problems.map(function (u) { return '<tr><td class="num">' + u.line + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.raw) + '</td><td>' + esc(u.problem) + '</td></tr>'; }).join('') + '</table></details>';
+      }
+    }
+    setHtml('repliesMore', more);
+  }
+
+  function renderDates() {
+    var D = S.dates, h = '';
+    if (D.problems.length) h += '<div class="note bad"><b>' + esc(D.file) + ' needs a fix.</b><br>' + D.problems.map(function (t) { return esc(t) + '.'; }).join('<br>') + '</div>';
+    h += '<p>The engagement: <b>' + esc(D.eventDay || 'the date cannot be read') + '</b>. The last day to RSVP: <b>' + esc(D.rsvpLastDay || 'the date cannot be read') + '</b>. ' + (D.pretend ? 'Practice mode is pretending that today is ' : 'Today is ') + esc(D.today) + '.</p>';
+    setHtml('dates', h);
+  }
+
   function renderMessage() {
     var m = S.message, box = $('msg');
-    if (!msgDirty && document.activeElement !== box && box.value !== m.text) box.value = m.text;
+    if (m.send !== msgSend) { box.value = m.text; msgSend = m.send; msgDirty = false; }
+    else if (!msgDirty && document.activeElement !== box && box.value !== m.text) box.value = m.text;
+    setHtml('msgTitle', isEvite() ? 'Your message for the evite' : 'Your message: ' + esc(S.send.title.charAt(0).toLowerCase() + S.send.title.slice(1)));
+    var help = 'Write <code>{name}</code> where the person&rsquo;s name should go. Stars around words, as in <code>*RSVP confirmed*</code>, make them bold in WhatsApp.';
+    if (!isEvite()) help += ' <code>{event_date}</code> becomes ' + esc(S.dates.eventDay || 'the day of the engagement') + ', and <code>{rsvp_by}</code> becomes ' + esc(S.dates.rsvpLastDay || 'the last day to RSVP') + '.';
+    if (S.send.group === 'yes') help += ' From each guest&rsquo;s own RSVP, <code>{party}</code> becomes words such as &ldquo;you and your 2 guests&rdquo;, and <code>{count}</code> becomes words such as &ldquo;2 adults and 1 child&rdquo;.';
+    setHtml('msgHelp', help);
+    setHtml('pictureChoice', isEvite() ? '' : '<label class="check"><input type="checkbox" data-act="picture"' + (S.send.picture ? ' checked' : '') + (S.run.phase === 'idle' ? '' : ' disabled') +
+      '> <span>Send the evite picture with this reminder. Without it, the reminder goes as a plain message.</span></label>');
     setHtml('previewFor', 'How it will look' + (m.previewFor ? ' for ' + esc(m.previewFor) : '') + ':');
-    setHtml('picture', S.image.ok ? '<img src="/evite.jpg" alt="The evite picture that will be sent">' : '<p class="bad" style="padding:8px">' + esc(S.image.error) + '</p>');
-    setHtml('preview', esc(m.preview));
+    $('bubble').className = S.send.picture ? 'bubble' : 'bubble plain';
+    setHtml('picture', !S.send.picture ? '' : S.image.ok ? '<img src="/evite.jpg" alt="The evite picture that will be sent">' : '<p class="bad" style="padding:8px">' + esc(S.image.error) + '</p>');
+    setHtml('preview', whatsappHtml(m.preview));
     var info = m.preview.length + ' of ' + m.limit + ' characters.';
     if (m.preview.length > m.limit) info = '<span class="bad">Too long: ' + info + '</span>';
-    if (m.nameless) info += ' ' + people(m.nameless) + ' on your list ' + (m.nameless === 1 ? 'has' : 'have') + ' no name; for them, the line with {name} is left out.';
+    if (m.leftovers.length) {
+      info += ' <span class="bad">' + (m.leftovers[0].charAt(0) === '[' ? 'The message still has ' + esc(m.leftovers[0]) + ' in it. Replace it with the real words.' :
+        esc(m.leftovers[0]) + ' cannot be filled in for ' + what() + '. Take it out or correct it.') + '</span>';
+    }
+    if (m.nameless) info += ' ' + people(m.nameless) + (isEvite() ? ' on your list ' : ' here ') + (m.nameless === 1 ? 'has' : 'have') + ' no name; for them, the line with {name} is left out.';
     setHtml('msgInfo', info);
   }
 
   function renderTest() {
     var box = $('testNumbers');
     if (!testTouched && !box.value && S.whatsapp.meDisplay) box.value = S.whatsapp.meDisplay;
-    $('testButton').disabled = S.run.phase !== 'idle' || !!S.run.whyNot;
+    $('testButton').disabled = S.run.phase !== 'idle' || !!S.run.whyNotTest;
+    var intro = 'Send ' + (isEvite() ? 'the evite' : 'this reminder') + ' to your own number, or to yours and one more, to see exactly what guests will get. A test never counts as sent' +
+      (isEvite() ? '.' : ', and it needs neither the replies file nor the planned day.');
+    if (S.send.group === 'yes') intro += ' For a number that is not among the guests who said yes, the test shows a made-up party of 2 adults and 1 child.';
+    setHtml('testIntro', intro);
     var h = '';
     if (S.run.phase === 'testing') h += '<p class="busy">Sending the test.</p>';
     else if (S.run.notice && S.run.notice.kind === 'test') h += '<div class="note ' + (/^Test sent/.test(S.run.notice.text) ? 'good' : 'bad') + '">' + esc(S.run.notice.text) + '</div>';
-    if (S.run.phase === 'idle' && S.run.whyNot && S.whatsapp.status === 'ready') h += '<p class="bad">' + esc(S.run.whyNot) + '</p>';
+    if (S.run.phase === 'idle' && S.run.whyNotTest && S.whatsapp.status === 'ready') h += '<p class="bad">' + esc(S.run.whyNotTest) + '</p>';
     setHtml('test', h);
   }
 
@@ -318,17 +474,31 @@
     } else if (r.phase === 'testing') {
       h += '<p class="hint">A test is going out. The next batch can be sent when it is done.</p>';
     } else if (!n) {
-      h += S.list.count ? '<p class="ok"><b>Everyone on your list has a result.</b> Nobody is waiting.</p>' : '<p class="hint">Choose your list first.</p>';
+      if (!S.list.count) h += '<p class="hint">Choose your list first.</p>';
+      else if (isEvite()) h += '<p class="ok"><b>Everyone on your list has a result.</b> Nobody is waiting.</p>';
+      else if (!S.replies.loaded) h += '<p class="hint">Choose the replies file in step 3 first, so the sender knows who gets this reminder.</p>';
+      else {
+        h += S.send.people ? '<p class="ok"><b>Everyone this reminder goes to has a result.</b> Nobody is waiting.</p>' : '<p><b>Nobody gets this reminder right now.</b></p>';
+        if (S.send.leftOut) h += '<p class="hint">Not included, from your list: ' + esc(S.send.leftOut) + '.</p>';
+        if (r.whyNot && S.whatsapp.status === 'ready') h += '<p class="bad">' + esc(r.whyNot) + '</p>';
+      }
     } else {
-      var cool = r.nextAllowedAt > Date.now();
+      var cool = r.nextAllowedAt > Date.now(), early = S.send.state === 'future';
+      if (!isEvite()) {
+        h += '<p>' + esc(S.send.title) + ', planned for ' + esc(S.send.planned || 'a date that cannot be read') + ': it goes to <b>' + people(S.send.people) + '</b> in all.' +
+          (S.send.leftOut ? ' Not included, from your list: ' + esc(S.send.leftOut) + '.' : '') + '</p>';
+      }
       h += '<h3>Next batch: ' + people(n) + '</h3>' +
         '<table><tr><th></th><th>Name</th><th>Number</th></tr>' + r.nextBatch.map(function (p, i) {
           return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(p.name || '(no name)') + '</td><td class="phone">' + esc(p.display) + '</td></tr>';
         }).join('') + '</table>';
       if (r.whyNot) h += '<p class="bad">' + esc(r.whyNot) + '</p>';
       if (confirming && !r.whyNot && !cool) {
-        h += '<div class="confirm"><b>Send the evite to ' + (n === 1 ? 'this 1 person' : 'these ' + n + ' people') + ' now?</b>' +
-          '<button class="primary" data-act="send-yes">Yes, send</button><button data-act="send-no">Not yet</button></div>';
+        var these = n === 1 ? 'this 1 person' : 'these ' + n + ' people';
+        h += '<div class="confirm"><b>' + (early
+          ? 'This reminder is planned for ' + esc(S.send.planned) + ', which is ' + days(S.send.away) + ' from today. Send it to ' + these + ' today anyway?'
+          : 'Send ' + what() + ' to ' + these + ' now?') + '</b>' +
+          '<button class="primary" data-act="send-yes">' + (early ? 'Yes, send it today' : 'Yes, send') + '</button><button data-act="send-no">Not yet</button></div>';
       } else {
         h += '<div class="row"><button class="primary big" data-act="send-ask"' + (r.whyNot || cool ? ' disabled' : '') + '>Send to ' + (n === 1 ? 'this 1' : 'these ' + n) + '</button>' +
           (cool ? '<span class="hint">Ready in <span data-until="' + r.nextAllowedAt + '"></span>. The pause between batches is on purpose.</span>' : '') + '</div>';
@@ -358,7 +528,8 @@
   }
 
   function renderPeople() {
-    var c = S.list.counts, total = S.people.length, idle = S.run.phase === 'idle';
+    var c = S.list.counts, total = S.people.length, idle = S.run.phase === 'idle', withReply = S.replies.loaded;
+    setHtml('peopleTitle', isEvite() ? 'Everyone on your list' : 'Who gets this reminder');
     setHtml('filters', FILTERS.map(function (f) {
       var n = f[0] === 'all' ? total : c[f[0]];
       return '<button class="small' + (filter === f[0] ? ' on' : '') + '" data-act="filter" data-filter="' + f[0] + '">' + f[1] + ' (' + n + ')</button>';
@@ -368,16 +539,16 @@
     if (filter === 'not_on_whatsapp' && rows.length) {
       h += '<div class="row" style="margin:0 0 10px"><button class="small" data-act="copy-list">Copy these names and numbers</button><button class="small" data-act="save-list">Save them as a file</button><span class="hint">These are the people who need a text instead.</span></div>';
     }
-    if (!rows.length) h += '<p class="hint">' + (total ? 'Nobody here.' : 'Your list will show here.') + '</p>';
+    if (!rows.length) h += '<p class="hint">' + (total ? 'Nobody here.' : isEvite() ? 'Your list will show here.' : withReply ? 'Nobody gets this reminder right now.' : 'The guests for this reminder will show here once the replies file is chosen.') + '</p>';
     else {
-      h += '<div class="tablewrap"><table><tr><th></th><th>Name</th><th>Number</th><th>Result</th><th>When</th><th></th></tr>' + rows.map(function (p, i) {
+      h += '<div class="tablewrap"><table><tr><th></th><th>Name</th><th>Number</th>' + (withReply ? '<th>RSVP</th>' : '') + '<th>Result</th><th>When</th><th></th></tr>' + rows.map(function (p, i) {
         var actions = '';
         if (idle) {
           if (p.status === 'waiting') actions = '<button class="small" data-act="skip" data-phone="' + p.phone + '">Leave out</button>';
           else if (p.status === 'unsure') actions = '<button class="small" data-act="mark-sent" data-phone="' + p.phone + '">It arrived</button> <button class="small" data-act="clear" data-phone="' + p.phone + '">Try again</button>';
           else if (p.status !== 'sent') actions = '<button class="small" data-act="clear" data-phone="' + p.phone + '">Try again</button>';
         }
-        return '<tr><td class="num">' + (i + 1) + '</td><td class="who">' + esc(p.name || '(no name)') + '</td><td class="phone">' + esc(p.display) + '</td><td>' + chip(p.status) +
+        return '<tr><td class="num">' + (i + 1) + '</td><td class="who">' + esc(p.name || '(no name)') + '</td><td class="phone">' + esc(p.display) + '</td>' + (withReply ? '<td>' + esc(p.reply) + '</td>' : '') + '<td>' + chip(p.status) +
           (p.detail ? '<div class="hint">' + esc(p.detail) + '.</div>' : '') + '</td><td class="hint when">' + esc(when(p.at)) + '</td><td class="acts">' + actions + '</td></tr>';
       }).join('') + '</table></div>';
     }
@@ -386,7 +557,7 @@
 
   function render() {
     if (!S) return;
-    renderBanner(); renderWa(); renderList(); renderMessage(); renderTest(); renderSend(); renderPace(); renderPeople(); tick();
+    renderBanner(); renderWa(); renderList(); renderSends(); renderReplies(); renderDates(); renderMessage(); renderTest(); renderSend(); renderPace(); renderPeople(); tick();
   }
 
   // Countdowns tick on their own, so the buttons around them are not redrawn every second.
@@ -402,31 +573,60 @@
 
   function notOnWhatsApp() { return S.people.filter(function (p) { return p.status === 'not_on_whatsapp'; }); }
 
-  function sendFile(file) {
+  function sendFile(file, kind) {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return toast('That file is too large to be a contact list.', true);
+    if (file.size > 5 * 1024 * 1024) return toast(kind === 'replies' ? 'That file is too large to be the RSVP replies.' : 'That file is too large to be a contact list.', true);
     var reader = new FileReader();
     reader.onload = function () {
       var bytes = new Uint8Array(reader.result), bin = '';
       for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      if (kind === 'replies') {
+        act('replies', { name: file.name, base64: btoa(bin), modified: file.lastModified }).then(function () {
+          var c = S.replies.counts; toast('Now using ' + file.name + ' for the replies' + (c ? ': ' + c.yes + ' said yes, ' + c.no + ' declined.' : '.'));
+        }, function () {});
+        return;
+      }
       act('list', { name: file.name, base64: btoa(bin) }).then(function () { toast('Now using ' + file.name + ': ' + people(S.list.count) + '.'); }, function () {});
     };
     reader.onerror = function () { toast('That file could not be opened.', true); };
     reader.readAsArrayBuffer(file);
   }
 
+  // Saves what is in the message box right away, under the message it belongs to.
+  function saveMessageNow() {
+    clearTimeout(msgTimer);
+    if (!msgDirty || msgSend === null) return Promise.resolve();
+    var text = $('msg').value, id = msgSend;
+    return api('message', { send: id, text: text }).then(function () { if (msgSend === id && $('msg').value === text) msgDirty = false; }, function (e) { toast(e.message, true); throw e; });
+  }
+
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-act]');
-    if (!b || b.disabled || b.tagName === 'INPUT') return;
+    if (!b || b.disabled || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
     var a = b.getAttribute('data-act'), phone = b.getAttribute('data-phone');
     if (a === 'connect') act('connect');
     else if (a === 'unlink') { if (b.getAttribute('data-sure')) act('unlink'); else { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to unlink'; } }
     else if (a === 'choose') $('file').click();
+    else if (a === 'choose-replies') $('repliesFile').click();
+    else if (a === 'open-dates') act('open', { what: 'dates' });
+    else if (a === 'unlink-reply') act('unlink-reply', { key: b.getAttribute('data-key') }).catch(function () {});
+    else if (a === 'choose-send') {
+      var id = b.getAttribute('data-id');
+      // What was typed is saved first, so it stays with the message it was typed for.
+      saveMessageNow().then(function () {
+        return act('choose-send', { id: id }).then(function () { filter = 'all'; confirming = false; render(); toast('Now on this page: ' + S.send.title + '.'); });
+      }).catch(function () {});
+    }
     else if (a === 'use-paste') { var text = $('paste').value; if (!text.trim()) return toast('Paste your list in the box first.', true); act('list', { text: text }).then(function () { $('paste').value = ''; $('pasteBox').open = false; toast('Now using what you pasted: ' + people(S.list.count) + '.'); }, function () {}); }
-    else if (a === 'test') { testTouched = true; act('test', { numbers: $('testNumbers').value }).catch(function () {}); }
+    else if (a === 'test') { testTouched = true; saveMessageNow().then(function () { return act('test', { numbers: $('testNumbers').value }); }).catch(function () {}); }
     else if (a === 'send-ask') { confirming = true; renderSend(); }
     else if (a === 'send-no') { confirming = false; renderSend(); }
-    else if (a === 'send-yes') { confirming = false; act('send', { phones: S.run.nextBatch.map(function (p) { return p.phone; }) }).catch(function () { renderSend(); }); }
+    else if (a === 'send-yes') {
+      confirming = false;
+      var order = { phones: S.run.nextBatch.map(function (p) { return p.phone; }) };
+      if (S.send.state === 'future') order.early = S.send.plannedDay; // she said yes to sending before the planned day
+      saveMessageNow().then(function () { return act('send', order); }).catch(function () { renderSend(); });
+    }
     else if (a === 'stop') act('stop');
     else if (a === 'save-pace') act('settings', { batchSize: $('batchSize').value, gapMinSec: $('gapMinSec').value, gapMaxSec: $('gapMaxSec').value, breakMinMin: $('breakMinMin').value, breakMaxMin: $('breakMaxMin').value }, 'Pace saved.').then(function () { paceLoaded = false; renderPace(); }, function () {});
     else if (a === 'filter') { filter = b.getAttribute('data-filter'); renderPeople(); }
@@ -448,16 +648,18 @@
 
   document.addEventListener('change', function (ev) {
     var t = ev.target;
-    if (t.id === 'file') { sendFile(t.files[0]); t.value = ''; }
+    if (t.id === 'file') { sendFile(t.files[0], 'list'); t.value = ''; }
+    else if (t.id === 'repliesFile') { sendFile(t.files[0], 'replies'); t.value = ''; }
     else if (t.getAttribute('data-act') === 'keep') act('keep-going', { on: t.checked });
+    else if (t.getAttribute('data-act') === 'link-reply') {
+      if (t.value) act('link-reply', { key: t.getAttribute('data-key'), phone: t.value }, 'Matched. That guest now counts as having replied.').catch(function () { $('repliesMore').__html = null; render(); });
+    }
+    else if (t.getAttribute('data-act') === 'picture') act('picture', { on: t.checked }).catch(function () { $('pictureChoice').__html = null; render(); });
   });
 
   $('msg').addEventListener('input', function () {
     msgDirty = true; clearTimeout(msgTimer);
-    msgTimer = setTimeout(function () {
-      var text = $('msg').value;
-      api('message', { text: text }).then(function () { if ($('msg').value === text) msgDirty = false; }, function (e) { toast(e.message, true); });
-    }, 500);
+    msgTimer = setTimeout(function () { saveMessageNow().catch(function () {}); }, 500);
   });
   $('testNumbers').addEventListener('input', function () { testTouched = true; });
 
