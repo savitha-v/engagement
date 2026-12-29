@@ -6,9 +6,14 @@
  *
  *   contacts.xlsx        the contact list, as an Excel workbook, or
  *   contacts.csv         the contact list, as a CSV file (the newer of the two is used)
+ *   replies.xlsx / .csv  the RSVP replies, downloaded from the RSVP sheet (for the reminders)
+ *   replies-info.json    how old that file was when she chose it
+ *   reminder-dates.txt   the dates: the engagement, the last day to RSVP, and each reminder
+ *   reply-links.json     replies she matched to a guest by hand (a reply from another phone)
  *   message.txt          the message that goes with the evite
+ *   message-yes-1.txt    the message of each reminder (yes-1 to yes-3, rsvp-1 to rsvp-3)
  *   send-log.csv         the log, rewritten after every result (open it in Excel or Numbers)
- *   sender-memory.json   who has already been sent the evite (do not delete)
+ *   sender-memory.json   who has already been sent the evite and each reminder (do not delete)
  *   settings.json        the pace settings
  *   whatsapp-link/       the link between this computer and WhatsApp
  *   sender-trouble.txt   technical notes about anything that went wrong
@@ -18,6 +23,8 @@
 const fs = require('fs');
 const path = require('path');
 const { formatPhone } = require('./contacts');
+const { SENDS, getSend, sendLabel } = require('./sends');
+const { datesFileText } = require('./dates');
 
 const DEFAULT_SETTINGS = {
   batchSize: 10,
@@ -62,7 +69,19 @@ function cleanSettings(input) {
   out.gapMaxSec = Math.max(out.gapMaxSec, out.gapMinSec);
   out.breakMaxMin = Math.max(out.breakMaxMin, out.breakMinMin);
   out.defaultCountry = String(src.defaultCountry || '').replace(/\D/g, '').slice(0, 3) || '1';
+  // Whether the evite picture goes with each reminder. The evite itself always has it.
+  out.pictures = {};
+  const chosen = src.pictures && typeof src.pictures === 'object' ? src.pictures : {};
+  for (const send of SENDS) {
+    if (send.group === 'evite') continue;
+    out.pictures[send.id] = typeof chosen[send.id] === 'boolean' ? chosen[send.id] : send.picture;
+  }
   return out;
+}
+
+/** Events written before there were reminders have no "send" on them: they are the evite. */
+function sendOf(event) {
+  return (event && event.send) || 'evite';
 }
 
 /** A short wait that holds everything still, used only between tries at saving a file. */
@@ -94,6 +113,11 @@ class Store {
     this.files = {
       contactsCsv: path.join(this.dir, 'contacts.csv'),
       contactsXlsx: path.join(this.dir, 'contacts.xlsx'),
+      repliesCsv: path.join(this.dir, 'replies.csv'),
+      repliesXlsx: path.join(this.dir, 'replies.xlsx'),
+      repliesInfo: path.join(this.dir, 'replies-info.json'),
+      dates: path.join(this.dir, 'reminder-dates.txt'),
+      links: path.join(this.dir, 'reply-links.json'),
       trouble: path.join(this.dir, 'sender-trouble.txt'),
       message: path.join(this.dir, 'message.txt'),
       settings: path.join(this.dir, 'settings.json'),
@@ -147,13 +171,11 @@ class Store {
 
   // ---- contact list, message, settings ------------------------------------
 
-  /** The contact list file in use: contacts.xlsx or contacts.csv, whichever was saved last. */
-  currentList() {
+  /** The newer of <base>.xlsx and <base>.csv in the folder, or null. */
+  _current(base) {
     let best = null;
-    for (const [kind, file] of [
-      ['xlsx', this.files.contactsXlsx],
-      ['csv', this.files.contactsCsv],
-    ]) {
+    for (const kind of ['xlsx', 'csv']) {
+      const file = path.join(this.dir, `${base}.${kind}`);
       try {
         const s = fs.statSync(file);
         if (s.isFile() && (!best || s.mtimeMs > best.mtimeMs)) best = { kind, file, mtimeMs: s.mtimeMs, size: s.size };
@@ -164,27 +186,107 @@ class Store {
     return best;
   }
 
+  /** Saves <base>.<kind>. The file it replaces is kept beside it as <base>.previous.<kind>. */
+  _save(base, kind, data) {
+    const target = path.join(this.dir, `${base}.${kind}`);
+    for (const k of ['xlsx', 'csv']) {
+      const file = path.join(this.dir, `${base}.${k}`);
+      if (!fs.existsSync(file)) continue;
+      const previous = path.join(this.dir, `${base}.previous.${k}`);
+      if (file === target) fs.copyFileSync(file, previous);
+      else fs.renameSync(file, previous);
+    }
+    this._writeAtomic(target, data);
+  }
+
+  /** The contact list file in use: contacts.xlsx or contacts.csv, whichever was saved last. */
+  currentList() {
+    return this._current('contacts');
+  }
+
   listStamp() {
     const c = this.currentList();
     return c ? `${c.kind}:${c.mtimeMs}:${c.size}` : 'none';
   }
 
-  /**
-   * Saves a new contact list (kind is 'xlsx' or 'csv'). The list it replaces is
-   * kept beside it as contacts.previous.xlsx or contacts.previous.csv.
-   */
+  /** Saves a new contact list (kind is 'xlsx' or 'csv'). */
   saveList(kind, data) {
-    const target = kind === 'xlsx' ? this.files.contactsXlsx : this.files.contactsCsv;
-    for (const [k, file] of [
-      ['xlsx', this.files.contactsXlsx],
-      ['csv', this.files.contactsCsv],
-    ]) {
-      if (!fs.existsSync(file)) continue;
-      const previous = path.join(this.dir, 'contacts.previous.' + k);
-      if (file === target) fs.copyFileSync(file, previous);
-      else fs.renameSync(file, previous);
+    this._save('contacts', kind === 'xlsx' ? 'xlsx' : 'csv', data);
+  }
+
+  /** The RSVP replies file in use: replies.xlsx or replies.csv, whichever was saved last. */
+  currentReplies() {
+    return this._current('replies');
+  }
+
+  repliesStamp() {
+    const c = this.currentReplies();
+    return c ? `${c.kind}:${c.mtimeMs}:${c.size}` : 'none';
+  }
+
+  /**
+   * Saves a new replies file. madeAt is when the file she chose was last saved
+   * on her computer, as her browser reports it. It is kept beside the file, so
+   * that the page can warn her when she chose an old download.
+   */
+  saveReplies(kind, data, madeAt) {
+    this._save('replies', kind === 'xlsx' ? 'xlsx' : 'csv', data);
+    const known = Number.isFinite(madeAt) && madeAt > Date.UTC(2020, 0, 1) && madeAt < Date.now();
+    try {
+      this._writeAtomic(this.files.repliesInfo, JSON.stringify({ file: this.repliesStamp(), madeAt: known ? madeAt : null }) + '\n');
+    } catch (e) {
+      // only the warning about an old download is lost
     }
-    this._writeAtomic(target, data);
+  }
+
+  /** When the replies file in use was last saved before she chose it, or null if that is not known. */
+  repliesMadeAt() {
+    try {
+      const info = JSON.parse(this._read(this.files.repliesInfo) || '{}');
+      return info.file === this.repliesStamp() && Number.isFinite(info.madeAt) ? info.madeAt : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** The replies she matched to a guest by hand: { last ten digits of the number on the RSVP: the guest's number on the list }. */
+  loadLinks() {
+    const out = {};
+    try {
+      const saved = JSON.parse(this._read(this.files.links) || '{}');
+      for (const key of Object.keys(saved || {})) {
+        if (/^\d{10}$/.test(key) && typeof saved[key] === 'string' && /^\d{7,15}$/.test(saved[key])) out[key] = saved[key];
+      }
+    } catch (e) {
+      // an unreadable file means no links; nothing is sent on a guess
+    }
+    return out;
+  }
+
+  saveLinks(links) {
+    this._writeAtomic(this.files.links, JSON.stringify(links || {}, null, 2) + '\n');
+  }
+
+  /** reminder-dates.txt, made with the starting dates if it is not there yet. */
+  loadDatesText() {
+    const saved = this._read(this.files.dates);
+    if (saved !== null) return saved;
+    const text = datesFileText();
+    try {
+      this._writeAtomic(this.files.dates, text);
+    } catch (e) {
+      // the starting dates still apply
+    }
+    return text;
+  }
+
+  datesStamp() {
+    try {
+      const s = fs.statSync(this.files.dates);
+      return `${s.mtimeMs}:${s.size}`;
+    } catch (e) {
+      return 'none';
+    }
   }
 
   note(text) {
@@ -195,16 +297,27 @@ class Store {
     }
   }
 
-  loadMessage(defaultText) {
-    const saved = this._read(this.files.message);
+  /** message.txt for the evite, message-yes-1.txt and so on for the reminders. */
+  messageFile(sendId) {
+    const send = getSend(sendId);
+    if (!send || send.group === 'evite') return this.files.message;
+    return path.join(this.dir, `message-${send.id}.txt`);
+  }
+
+  /**
+   * The message as she last saved it. Until she changes a message, the wording
+   * that comes with the sender is used and no file is made, so better wording
+   * in a newer copy of the sender is not held back by an old file.
+   */
+  loadMessage(defaultText, sendId) {
+    const saved = this._read(this.messageFile(sendId));
     // Notepad on Windows may add a marker at the start and its own line endings.
     if (saved !== null) return saved.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-    this.saveMessage(defaultText);
     return defaultText;
   }
 
-  saveMessage(text) {
-    this._writeAtomic(this.files.message, String(text == null ? '' : text));
+  saveMessage(text, sendId) {
+    this._writeAtomic(this.messageFile(sendId), String(text == null ? '' : text));
   }
 
   loadSettings() {
@@ -237,7 +350,7 @@ class Store {
     } catch (e) {
       // Never start from an empty memory when a memory file exists: that could send people a second evite.
       this.damaged =
-        'The file sender-memory.json could not be read, so the sender cannot tell who already got the evite. ' +
+        'The file sender-memory.json could not be read, so the sender cannot tell who already got the evite or a reminder. ' +
         'Nothing will be sent until that file is repaired or moved out of the folder.';
       return [];
     }
@@ -262,30 +375,43 @@ class Store {
     return e;
   }
 
-  /** The latest result for each phone number, leaving out tests and anything cleared to try again. */
-  statuses() {
+  /**
+   * The latest result for each phone number in one send (the evite when none is named),
+   * leaving out tests and anything cleared to try again.
+   */
+  statuses(sendId) {
+    const want = sendId || 'evite';
     const map = new Map();
     for (const e of this.events) {
-      if (e.result.startsWith('test_')) continue;
+      if (sendOf(e) !== want || e.result.startsWith('test_')) continue;
       if (e.result === 'cleared') map.delete(e.phone);
       else map.set(e.phone, e);
     }
     return map;
   }
 
-  tests() {
-    return this.events.filter((e) => e.result.startsWith('test_'));
+  tests(sendId) {
+    const want = sendId || 'evite';
+    return this.events.filter((e) => sendOf(e) === want && e.result.startsWith('test_'));
   }
 
   // ---- the log she can open -----------------------------------------------
 
   logRows() {
-    const latest = this.statuses();
-    const rows = [['When', 'Name', 'Phone', 'Result', 'Details']];
+    const latest = new Map(SENDS.map((send) => [send.id, this.statuses(send.id)]));
+    const rows = [['When', 'Name', 'Phone', 'Message', 'Result', 'Details']];
     for (const e of this.events) {
       // A "started" line is only worth showing while it is the last word on that person.
-      if (e.result === 'started' && latest.get(e.phone) !== e) continue;
-      rows.push([localStamp(e.at), e.name || '', formatPhone(e.phone), RESULT_LABELS[e.result] || e.result, e.detail || '']);
+      const mine = latest.get(sendOf(e));
+      if (e.result === 'started' && (!mine || mine.get(e.phone) !== e)) continue;
+      rows.push([
+        localStamp(e.at),
+        e.name || '',
+        formatPhone(e.phone),
+        sendLabel(sendOf(e)),
+        RESULT_LABELS[e.result] || e.result,
+        e.detail || '',
+      ]);
     }
     return rows;
   }
@@ -294,7 +420,7 @@ class Store {
     const csv =
       '\uFEFF' +
       this.logRows()
-        .map((r) => [csvCell(r[0]), csvCell(r[1], true), csvCell(r[2]), csvCell(r[3]), csvCell(r[4], true)].join(','))
+        .map((r) => [csvCell(r[0]), csvCell(r[1], true), csvCell(r[2]), csvCell(r[3]), csvCell(r[4]), csvCell(r[5], true)].join(','))
         .join('\r\n') +
       '\r\n';
     try {
@@ -308,4 +434,4 @@ class Store {
   }
 }
 
-module.exports = { Store, cleanSettings, localStamp, csvCell, DEFAULT_SETTINGS, LIMITS, RESULT_LABELS };
+module.exports = { Store, cleanSettings, sendOf, localStamp, csvCell, DEFAULT_SETTINGS, LIMITS, RESULT_LABELS };

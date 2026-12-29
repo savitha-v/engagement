@@ -1,0 +1,12 @@
+*RSVP confirmed*
+
+Dear {name},
+
+Thank you for your reply. Your RSVP for {count} is confirmed, and we are truly delighted that you will be joining us for the Nischitartham (engagement ceremony) of Savitha and Naveen.
+
+It will be an honor to welcome you on {event_date}, at 9:00 in the morning, with lunch to follow.
+
+The schedule, directions, and travel notes are here: https://savitha-v.github.io/engagement/
+
+With warm regards,
+Mr. & Mrs. Venkatesh

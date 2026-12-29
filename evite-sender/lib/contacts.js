@@ -230,19 +230,60 @@ function parseRows(inputRows, options) {
   return out;
 }
 
+/** "you", "you and your guest", or "you and your 2 guests". */
+function partyWords(adults, children) {
+  const others = Math.max(0, (Number(adults) || 0) + (Number(children) || 0) - 1);
+  if (others === 0) return 'you';
+  return others === 1 ? 'you and your guest' : `you and your ${others} guests`;
+}
+
+/** "1 adult", "2 adults", or "2 adults and 1 child". */
+function countWords(adults, children) {
+  const a = Math.max(0, Number(adults) || 0);
+  const c = Math.max(0, Number(children) || 0);
+  const parts = [];
+  if (a || !c) parts.push(`${a} adult${a === 1 ? '' : 's'}`);
+  if (c) parts.push(`${c} ${c === 1 ? 'child' : 'children'}`);
+  return parts.join(' and ');
+}
+
 /**
- * Fills in the message for one person. {name} becomes the person's name.
- * For a person with no name, any line that uses {name} is left out.
+ * Fills in the message for one person.
+ *   {name}        the person's name, as it is on the list
+ *   {party}       "you", "you and your guest", or "you and your 2 guests"   (guests who said yes)
+ *   {count}       "2 adults and 1 child"                                     (guests who said yes)
+ *   {event_date}  "Sunday, April 11, 2027"
+ *   {rsvp_by}     "March 28, 2027"
+ * For a person with no name, any line that uses {name} is left out. Anything
+ * in curly brackets that cannot be filled in is left as typed, and the sender
+ * refuses to send a message that still has one (see leftovers).
  */
-function renderMessage(template, contact) {
+function renderMessage(template, contact, extras) {
   const name = String((contact && contact.name) || '').trim();
+  const rsvp = contact && contact.rsvp;
+  const x = extras || {};
+  const words = {
+    name: name,
+    party: rsvp ? partyWords(rsvp.adults, rsvp.children) : null,
+    count: rsvp ? countWords(rsvp.adults, rsvp.children) : null,
+    event_date: x.eventDate || null,
+    rsvp_by: x.rsvpBy || null,
+  };
   let lines = String(template == null ? '' : template).replace(/\r\n?/g, '\n').split('\n');
   if (!name) lines = lines.filter((line) => !/\{name\}/i.test(line));
   return lines
     .join('\n')
-    .replace(/\{name\}/gi, () => name)
+    .replace(/\{([a-z_]+)\}/gi, (whole, key) => {
+      const word = words[key.toLowerCase()];
+      return typeof word === 'string' ? word : whole;
+    })
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** What is still waiting to be filled in: {words} in curly brackets, and [notes] in square brackets. */
+function leftovers(text) {
+  return String(text == null ? '' : text).match(/\{[^{}\n]{0,40}\}|\[[^\[\]\n]{1,60}\]/g) || [];
 }
 
 /** Reads a contact list that was pasted from a spreadsheet or saved as CSV text. */
@@ -250,4 +291,15 @@ function parseContacts(text, options) {
   return parseRows(splitRows(text), options);
 }
 
-module.exports = { splitRows, looksLikePhone, normalizePhone, formatPhone, parseRows, parseContacts, renderMessage };
+module.exports = {
+  splitRows,
+  looksLikePhone,
+  normalizePhone,
+  formatPhone,
+  parseRows,
+  parseContacts,
+  renderMessage,
+  leftovers,
+  partyWords,
+  countWords,
+};

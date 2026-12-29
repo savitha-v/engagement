@@ -1,8 +1,8 @@
 {
   "name": "evite-sender",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Sends the engagement evite on WhatsApp to a contact list, one batch at a time.",
+  "description": "Sends the engagement evite and its reminders on WhatsApp to a contact list, one batch at a time.",
   "license": "UNLICENSED",
   "main": "server.js",
   "scripts": {

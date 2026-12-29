@@ -4,7 +4,9 @@
 /*
  * Evite sender: a small page on this computer, with buttons, that sends the
  * evite picture and a message on WhatsApp to the people on a contact list,
- * one batch at a time. Start it with the launcher file, or with "npm start".
+ * one batch at a time, and later the reminders: to guests who said yes, and
+ * to guests who have not replied. Start it with the launcher file, or with
+ * "npm start".
  *
  *   node server.js              the real thing
  *   node server.js --practice   practice mode: a stand-in for WhatsApp, nothing is sent
@@ -18,10 +20,13 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
-const { splitRows, parseRows, renderMessage, formatPhone } = require('./lib/contacts');
-const { isXlsx, readXlsxRows } = require('./lib/xlsx');
+const { splitRows, parseRows, renderMessage, leftovers, formatPhone } = require('./lib/contacts');
+const { isXlsx, readXlsxRows, readXlsxSheets } = require('./lib/xlsx');
+const { looksLikeReplies, parseReplies, matchReplies, replyWords } = require('./lib/replies');
+const { SENDS, getSend, audience, leftOutWords, schedule, dateBlock } = require('./lib/sends');
+const dates = require('./lib/dates');
 const { Store, LIMITS } = require('./lib/store');
-const { Runner, CAPTION_LIMIT } = require('./lib/runner');
+const { Runner, CAPTION_LIMIT, TEXT_LIMIT } = require('./lib/runner');
 const system = require('./lib/system');
 
 const args = process.argv.slice(2);
@@ -41,6 +46,18 @@ const TOKEN = crypto.randomBytes(24).toString('hex');
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_PICTURE = 15 * 1024 * 1024;
 const DEFAULT_MESSAGE = fs.readFileSync(path.join(__dirname, 'default-message.txt'), 'utf8').trim() + '\n';
+// A reminder goes out only when the replies file is this fresh, so that nobody
+// who replied in the meantime is reminded by mistake.
+const REPLIES_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+// Practice mode only: a pretend "today", so that a reminder's day can be tried out ahead of time.
+const PRETEND_TODAY = PRACTICE ? dates.parseDay(process.env.EVITE_SENDER_TODAY || '') : '';
+const todayYmd = () => PRETEND_TODAY || dates.today();
+
+function defaultMessage(send) {
+  if (send.group === 'evite') return DEFAULT_MESSAGE;
+  return fs.readFileSync(path.join(__dirname, 'default-reminders', send.id + '.txt'), 'utf8').trim() + '\n';
+}
 
 function userError(message) {
   const e = new Error(message);
@@ -52,8 +69,14 @@ function userError(message) {
 
 const store = new Store(FOLDER);
 let settings = store.loadSettings();
-let message = store.loadMessage(DEFAULT_MESSAGE);
+const messages = {}; // one message for the evite and one for each reminder
+for (const send of SENDS) messages[send.id] = store.loadMessage(defaultMessage(send), send.id);
+let currentId = 'evite'; // what the page is working on: the evite, or one of the reminders
 let list = { stamp: '', parsed: parseRows([]), source: null, error: '' };
+let replies = { stamp: '', parsed: null, source: null, error: '' };
+let dateInfo = { stamp: '', days: {}, problems: [] };
+let links = store.loadLinks(); // replies she matched to a guest by hand
+let matched = { key: '', value: null };
 let port = WANTED_PORT;
 
 function decodeText(buffer) {
@@ -90,6 +113,108 @@ function loadList(force) {
     error,
     source: source ? { name: path.basename(source.file), savedAt: source.mtimeMs } : null,
   };
+  matched = { key: '', value: null };
+}
+
+/** The RSVP replies, from whichever tab of the workbook holds them. */
+function replyRowsFrom(buffer) {
+  if (!isXlsx(buffer)) return rowsFrom(buffer);
+  const sheets = readXlsxSheets(buffer);
+  const found =
+    sheets.find((sheet) => looksLikeReplies(sheet.rows[0])) || // the form's own tab
+    sheets.find((sheet) => !parseReplies(sheet.rows).error); //   or any tab with a name, a phone, and an answer
+  return (found || sheets[0]).rows;
+}
+
+/** Reads the replies file again if it changed. Never in the middle of a batch. */
+function loadReplies(force) {
+  const stamp = store.repliesStamp();
+  if (!force && stamp === replies.stamp) return;
+  if (!force && runner.busy()) return;
+  const source = store.currentReplies();
+  let parsed = null;
+  let error = '';
+  if (source) {
+    try {
+      parsed = parseReplies(replyRowsFrom(fs.readFileSync(source.file)), { defaultCountry: settings.defaultCountry });
+      if (parsed.error) {
+        error = `${path.basename(source.file)}: ${parsed.error}.`;
+        parsed = null;
+      }
+    } catch (e) {
+      error = `${path.basename(source.file)} could not be read: ${e.message}.`;
+    }
+  }
+  replies = {
+    stamp,
+    parsed,
+    error,
+    // savedAt: when she chose the file (or put it in the folder). madeAt: when that file was last saved before then.
+    source: source ? { name: path.basename(source.file), savedAt: source.mtimeMs, madeAt: store.repliesMadeAt() } : null,
+  };
+  matched = { key: '', value: null };
+}
+
+/** Reads reminder-dates.txt again if she changed it. Never in the middle of a batch. */
+function loadDates(force) {
+  if (!force && store.datesStamp() === dateInfo.stamp) return;
+  if (!force && runner.busy()) return;
+  const read = dates.readDates(store.loadDatesText()); // makes the file if it is not there
+  dateInfo = { stamp: store.datesStamp(), days: read.days, problems: read.problems };
+}
+
+/** Who on the list has replied, and what they said. null until a replies file is chosen. */
+function getMatch() {
+  if (!replies.parsed) return null;
+  const key = list.stamp + '|' + replies.stamp;
+  if (matched.key !== key) matched = { key, value: matchReplies(list.parsed.contacts, replies.parsed, links) };
+  return matched.value;
+}
+
+function audienceContext() {
+  const match = getMatch();
+  return { contacts: list.parsed.contacts, match: match ? match.byPhone : null, eviteStatuses: store.statuses('evite') };
+}
+
+/** What the page is working on, with whether the evite picture goes with it. */
+function currentSend() {
+  const send = getSend(currentId) || getSend('evite');
+  return Object.assign({}, send, {
+    picture: send.group === 'evite' ? true : !!settings.pictures[send.id],
+    // A test to a number that is not among the guests is filled in with made-up details.
+    sample: send.group === 'yes' ? { rsvp: { adults: 2, children: 1 } } : {},
+  });
+}
+
+function messageExtras() {
+  return {
+    eventDate: dates.longDate(dateInfo.days.EVENT_DAY, true),
+    rsvpBy: dates.longDate(dateInfo.days.RSVP_LAST_DAY),
+  };
+}
+
+/** How long ago, in words: "less than a minute", "25 minutes", "3 hours", "2 days". */
+function ageWords(ms) {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (minutes < 1) return 'less than a minute';
+  if (minutes < 90) return count(minutes, 'minute');
+  if (minutes < 48 * 60) return count(Math.floor(minutes / 60), 'hour');
+  return count(Math.floor(minutes / 1440), 'day');
+}
+
+/** Why a reminder cannot go out right now, or ''. The evite is never held back by this. */
+function reminderBlock(send) {
+  if (!send || send.group === 'evite') return '';
+  const byDate = dateBlock(send, dateInfo.days, todayYmd());
+  if (byDate) return byDate;
+  if (replies.error) return replies.error;
+  if (!replies.parsed || !replies.source) return 'Choose the replies file first, so the sender knows who has replied.';
+  const age = Date.now() - replies.source.savedAt;
+  if (age > REPLIES_MAX_AGE_MS) {
+    return `The replies file was chosen ${ageWords(age)} ago. Download a fresh copy from your RSVP sheet and choose it, so that nobody who has replied since then gets the wrong reminder.`;
+  }
+  return '';
 }
 
 /** The picture that is sent: evite.jpg in her folder if there is one, else the one that came with the sender. */
@@ -133,21 +258,109 @@ wa.on('change', () => {
 const runner = new Runner({
   wa,
   store,
-  getContacts: () => list.parsed.contacts,
-  getMessage: () => message,
+  getContacts: () => audience(getSend(currentId), audienceContext()).people,
+  getEveryone: () => list.parsed.contacts,
+  getMessage: () => messages[currentId],
   getImage,
   getSettings: () => settings,
+  getSend: currentSend,
+  getExtras: messageExtras,
+  getBlock: () => reminderBlock(getSend(currentId)),
   timeScale: PRACTICE ? Number(process.env.EVITE_SENDER_SPEED) || 1 : 1,
 });
 
 // ---- what the page shows ----------------------------------------------------
 
+function sendsView(context, today) {
+  return SENDS.map((send) => {
+    const who = audience(send, context);
+    const results = store.statuses(send.id);
+    // Sent counts everyone it went to, even a guest who has since replied and left the group it goes to.
+    const sent = [...results.values()].filter((e) => e.result === 'sent').length;
+    const waiting = who.people.filter((p) => !results.has(p.phone)).length;
+    const plan = schedule(send, dateInfo.days, today);
+    return {
+      id: send.id,
+      group: send.group,
+      title: send.title,
+      planned: plan.plannedText,
+      note: plan.note,
+      state: plan.state,
+      away: plan.away,
+      off: dateBlock(send, dateInfo.days, today), // why it is switched off, if it is
+      needsReplies: send.group !== 'evite' && !context.match,
+      people: who.people.length,
+      sent,
+      waiting,
+      leftOut: leftOutWords(send, who.leftOut),
+    };
+  });
+}
+
+function repliesView() {
+  const match = getMatch();
+  const out = {
+    source: replies.source,
+    error: replies.error,
+    loaded: !!match,
+    stale: false,
+    age: '',
+    oldWhenChosen: '', // how old the file already was when she chose it, when that is worth a warning
+    counts: null,
+    unmatched: [],
+    linked: [],
+    noReply: [],
+    problems: [],
+  };
+  if (replies.source) {
+    const age = Date.now() - replies.source.savedAt;
+    out.stale = age > REPLIES_MAX_AGE_MS;
+    out.age = ageWords(age);
+    const before = replies.source.madeAt ? replies.source.savedAt - replies.source.madeAt : 0;
+    if (before > REPLIES_MAX_AGE_MS) out.oldWhenChosen = ageWords(before);
+  }
+  if (!match) return out;
+  const latest = [...match.byPhone.values()].concat(match.unmatched);
+  out.counts = {
+    rows: replies.parsed.total,
+    yes: latest.filter((r) => r.answer === 'yes').length,
+    no: latest.filter((r) => r.answer === 'no').length,
+    unclear: latest.filter((r) => r.answer === 'unclear').length,
+    onList: match.byPhone.size,
+    repeated: match.repeated,
+  };
+  out.unmatched = match.unmatched
+    .slice(0, 300)
+    .map((r) => ({ key: r.key, line: r.line, name: r.name, display: formatPhone(r.phone), reply: replyWords(r) }));
+  for (const c of list.parsed.contacts) {
+    const m = match.byPhone.get(c.phone);
+    // Replies that came from another phone: matched by name, or by her.
+    if (m && m.by !== 'phone') {
+      out.linked.push({ key: m.key, by: m.by, name: c.name, display: c.display, replyName: m.replyName, replyDisplay: formatPhone(m.replyPhone), reply: replyWords(m) });
+    }
+    // The guests a reply from another phone could belong to.
+    if (!m && out.unmatched.length && out.noReply.length < 1000) out.noReply.push({ phone: c.phone, name: c.name, display: c.display });
+  }
+  out.problems = replies.parsed.problems.slice(0, 100);
+  return out;
+}
+
 function view() {
   loadList(false);
+  loadReplies(false);
+  loadDates(false);
   if (store.logBlocked) store.writeLog();
-  const statuses = store.statuses();
+  const send = currentSend();
+  const context = audienceContext();
+  const who = audience(send, context);
+  const statuses = store.statuses(send.id);
   const run = runner.view();
-  const people = list.parsed.contacts.map((c) => {
+  const today = todayYmd();
+  // A reminder's table shows who it goes to now, and after them anyone who already has a result
+  // for it but has since left that group (a guest who replied after being reminded).
+  const now = new Set(who.people.map((c) => c.phone));
+  const earlier = send.group === 'evite' ? [] : list.parsed.contacts.filter((c) => statuses.has(c.phone) && !now.has(c.phone));
+  const people = who.people.concat(earlier).map((c) => {
     const e = statuses.get(c.phone);
     let status = e ? e.result : 'waiting';
     let detail = e ? e.detail || '' : '';
@@ -156,7 +369,16 @@ function view() {
       detail = 'The sender closed while this message was going out. Check the chat in WhatsApp';
     }
     if (run.current && run.current.phone === c.phone) status = run.current.step;
-    return { name: c.name, phone: c.phone, display: c.display, line: c.line, status, detail, at: e ? e.at : '' };
+    return {
+      name: c.name,
+      phone: c.phone,
+      display: c.display,
+      line: c.line,
+      status,
+      detail,
+      at: e ? e.at : '',
+      reply: context.match ? replyWords(context.match.get(c.phone)) : '',
+    };
   });
   const counts = { waiting: 0, sent: 0, not_on_whatsapp: 0, look: 0 };
   for (const p of people) {
@@ -166,8 +388,12 @@ function view() {
     else counts.look++;
   }
   const next = runner.busy() ? [] : runner.nextBatch();
-  const sample = next[0] || list.parsed.contacts[0] || { name: 'Asha', phone: '' };
+  const fallback = Object.assign({ name: 'Asha', phone: '' }, send.sample);
+  const sample = next[0] || who.people[0] || (send.group === 'evite' ? list.parsed.contacts[0] : null) || fallback;
   const image = getImage();
+  const text = messages[send.id];
+  const preview = renderMessage(text, sample, messageExtras());
+  const plan = schedule(send, dateInfo.days, today);
   return {
     app: 'evite-sender',
     practice: PRACTICE,
@@ -188,16 +414,40 @@ function view() {
       columns: list.parsed.columns,
       problems: list.parsed.problems,
       rows: list.parsed.total,
-      count: people.length,
+      count: list.parsed.contacts.length,
       counts,
+    },
+    replies: repliesView(),
+    dates: {
+      file: path.basename(store.files.dates),
+      problems: dateInfo.problems.map((p) => p.text),
+      eventDay: dates.longDate(dateInfo.days.EVENT_DAY, true),
+      rsvpLastDay: dates.longDate(dateInfo.days.RSVP_LAST_DAY),
+      today: dates.longDate(today, true),
+      pretend: !!PRETEND_TODAY,
+    },
+    sends: sendsView(context, today),
+    send: {
+      id: send.id,
+      group: send.group,
+      title: send.title,
+      picture: send.picture,
+      people: who.people.length, // how many it goes to as things stand
+      planned: plan.plannedText,
+      plannedDay: plan.planned,
+      state: plan.state,
+      away: plan.away,
+      leftOut: leftOutWords(send, who.leftOut),
     },
     people,
     message: {
-      text: message,
-      preview: renderMessage(message, sample),
+      send: send.id,
+      text,
+      preview,
       previewFor: sample.name || '',
-      limit: CAPTION_LIMIT,
-      nameless: /\{name\}/i.test(message) ? people.filter((p) => !p.name).length : 0,
+      limit: send.picture ? CAPTION_LIMIT : TEXT_LIMIT,
+      nameless: /\{name\}/i.test(text) ? people.filter((p) => !p.name).length : 0,
+      leftovers: leftovers(preview),
     },
     image: { ok: !image.error, error: image.error || '', own: !!image.own },
     settings,
@@ -205,9 +455,10 @@ function view() {
     run: Object.assign({}, run, {
       nextBatch: next.map((c) => ({ name: c.name, phone: c.phone, display: c.display })),
       whyNot: runner.whyNot(),
+      whyNotTest: runner.whyNot(true),
     }),
     tests: store
-      .tests()
+      .tests(send.id)
       .slice(-4)
       .map((e) => ({ at: e.at, display: formatPhone(e.phone), result: e.result, detail: e.detail || '' })),
   };
@@ -225,7 +476,11 @@ async function act(name, body) {
       if (!buffer.length) throw userError('That list is empty.');
       let parsed;
       try {
-        parsed = parseRows(rowsFrom(buffer), { defaultCountry: settings.defaultCountry });
+        const rows = rowsFrom(buffer);
+        if (looksLikeReplies(rows[0])) {
+          throw userError('This looks like the RSVP replies sheet, not your contact list. Use "Choose the replies file" for it. Nothing was changed.');
+        }
+        parsed = parseRows(rows, { defaultCountry: settings.defaultCountry });
       } catch (e) {
         throw userError(e.forUser ? e.message : `That file could not be read: ${e.message}.`);
       }
@@ -237,17 +492,82 @@ async function act(name, body) {
       loadList(true);
       return {};
     }
+    case 'replies': {
+      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      let buffer;
+      if (typeof body.base64 === 'string') buffer = Buffer.from(body.base64, 'base64');
+      else buffer = Buffer.from(String(body.text || ''), 'utf8');
+      if (!buffer.length) throw userError('That file is empty.');
+      let parsed;
+      try {
+        parsed = parseReplies(replyRowsFrom(buffer), { defaultCountry: settings.defaultCountry });
+      } catch (e) {
+        throw userError(e.forUser ? e.message : `That file could not be read: ${e.message}.`);
+      }
+      if (parsed.error) throw userError(`${parsed.error}. Nothing was changed.`);
+      // The page passes on when the file was last saved, so that it can warn about an old download.
+      store.saveReplies(isXlsx(buffer) ? 'xlsx' : 'csv', isXlsx(buffer) ? buffer : decodeText(buffer), Number(body.modified));
+      loadReplies(true);
+      return {};
+    }
+    case 'link-reply': {
+      // She says whose reply this is: a reply sent from a phone that is not on her list.
+      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      const match = getMatch();
+      const key = String(body.key || '');
+      const phone = String(body.phone || '');
+      const person = list.parsed.contacts.find((c) => c.phone === phone);
+      if (!match || !match.unmatched.some((r) => r.key === key)) throw userError('That reply is no longer waiting to be matched.');
+      if (!person) throw userError('That person is not on the list.');
+      if (match.byPhone.has(phone)) throw userError(`${person.name || 'That person'} already has a reply.`);
+      links = Object.assign({}, links, { [key]: phone });
+      store.saveLinks(links);
+      matched = { key: '', value: null };
+      return {};
+    }
+    case 'unlink-reply': {
+      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      const key = String(body.key || '');
+      if (!(key in links)) throw userError('That reply was not matched by you.');
+      links = Object.assign({}, links);
+      delete links[key];
+      store.saveLinks(links);
+      matched = { key: '', value: null };
+      return {};
+    }
+    case 'choose-send': {
+      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      const send = getSend(body.id);
+      if (!send) throw userError('The page asked for something the sender does not know.');
+      if (currentId !== send.id) runner.notice = null; // the last result line belonged to what was chosen before
+      currentId = send.id;
+      return {};
+    }
+    case 'picture': {
+      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      const send = getSend(currentId);
+      if (send.group === 'evite') throw userError('The evite always goes with its picture.');
+      settings = store.saveSettings({ pictures: Object.assign({}, settings.pictures, { [send.id]: !!body.on }) });
+      return {};
+    }
     case 'reload':
       loadList(true);
+      loadReplies(true);
+      loadDates(true);
       return {};
-    case 'message':
-      message = String(body.text == null ? '' : body.text).replace(/\r\n?/g, '\n');
-      store.saveMessage(message);
+    case 'message': {
+      // The page names the message it was typing in, so a slow save never lands on another one.
+      const send = getSend(body.send === undefined ? currentId : body.send);
+      if (!send) throw userError('The page asked for something the sender does not know.');
+      messages[send.id] = String(body.text == null ? '' : body.text).replace(/\r\n?/g, '\n');
+      store.saveMessage(messages[send.id], send.id);
       return {};
+    }
     case 'settings':
       if (runner.busy()) throw userError('Wait until the sender has stopped.');
       settings = store.saveSettings(body || {});
       loadList(true);
+      loadReplies(true);
       return {};
     case 'connect':
       wa.connect().catch((e) => store.note('connect: ' + (e && e.stack ? e.stack : e)));
@@ -263,9 +583,15 @@ async function act(name, body) {
     case 'test':
       runner.sendTest(Array.isArray(body.numbers) ? body.numbers : String(body.numbers || '').split(/[,;\n]+/));
       return {};
-    case 'send':
+    case 'send': {
+      // A reminder whose planned day has not come goes out only when the page says she confirmed that very day.
+      const plan = schedule(getSend(currentId), dateInfo.days, todayYmd());
+      if (plan.state === 'future' && body.early !== plan.planned) {
+        throw userError(`This reminder is planned for ${plan.plannedText}, which has not come yet. Press the send button again and confirm, if you want it to go today.`);
+      }
       runner.sendBatch(body.phones);
       return {};
+    }
     case 'stop':
       runner.stop();
       return {};
@@ -285,6 +611,9 @@ async function act(name, body) {
       if (body.what === 'log') {
         store.writeLog();
         if (!system.openPath(store.files.log)) throw userError(`Could not open the log. It is here: ${store.files.log}`);
+      } else if (body.what === 'dates') {
+        store.loadDatesText(); // makes the file if it is not there yet
+        if (!system.openPath(store.files.dates)) throw userError(`Could not open the dates file. It is here: ${store.files.dates}`);
       } else if (!system.openPath(store.dir)) {
         throw userError(`Could not open the folder. It is here: ${store.dir}`);
       }
@@ -423,6 +752,8 @@ async function shutdown(code) {
 function started() {
   port = server.address().port;
   loadList(true);
+  loadReplies(true);
+  loadDates(true);
   console.log('');
   console.log(PRACTICE ? '  Evite sender is running in PRACTICE MODE. Nothing is sent to anyone.' : '  Evite sender is running.');
   console.log('');

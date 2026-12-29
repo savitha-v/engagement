@@ -1,0 +1,12 @@
+Dear {name},
+
+Only a couple of days to go! We cannot wait to see {party} at the Nischitartham (engagement ceremony) of Savitha and Naveen.
+
+Please join us on {event_date}, at 9:00 in the morning. Lunch will follow the ceremony.
+
+Directions and the schedule for the morning are here: https://savitha-v.github.io/engagement/
+
+If anything has changed for your party, please reply to this message so that we can plan the seating and lunch.
+
+With warm regards,
+Mr. & Mrs. Venkatesh
