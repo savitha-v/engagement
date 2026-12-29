@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const { splitRows, parseRows, renderMessage, leftovers, formatPhone } = require('./lib/contacts');
 const { isXlsx, readXlsxRows, readXlsxSheets } = require('./lib/xlsx');
 const { looksLikeReplies, parseReplies, matchReplies, replyWords } = require('./lib/replies');
+const sheetLink = require('./lib/sheet');
 const { SENDS, getSend, audience, leftOutWords, schedule, dateBlock } = require('./lib/sends');
 const dates = require('./lib/dates');
 const { Store, LIMITS } = require('./lib/store');
@@ -46,8 +47,13 @@ const TOKEN = crypto.randomBytes(24).toString('hex');
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_PICTURE = 15 * 1024 * 1024;
 const DEFAULT_MESSAGE = fs.readFileSync(path.join(__dirname, 'default-message.txt'), 'utf8').trim() + '\n';
-// A reminder goes out only when the replies file is this fresh, so that nobody
-// who replied in the meantime is reminded by mistake.
+// The replies come straight from the RSVP sheet once she has connected it: when
+// the sender opens, every so often while its page is open, and again right
+// before each batch of a reminder. After a failed try it tries again sooner.
+const SHEET_EVERY_MS = (PRACTICE && Number(process.env.EVITE_SENDER_SHEET_EVERY_MS)) || 10 * 60 * 1000;
+const SHEET_RETRY_MS = Math.min(SHEET_EVERY_MS, 2 * 60 * 1000);
+// Without the sheet, a reminder goes out only when the downloaded replies file
+// is this fresh, so that nobody who replied in the meantime is reminded by mistake.
 const REPLIES_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 // Practice mode only: a pretend "today", so that a reminder's day can be tried out ahead of time.
@@ -73,7 +79,19 @@ const messages = {}; // one message for the evite and one for each reminder
 for (const send of SENDS) messages[send.id] = store.loadMessage(defaultMessage(send), send.id);
 let currentId = 'evite'; // what the page is working on: the evite, or one of the reminders
 let list = { stamp: '', parsed: parseRows([]), source: null, error: '' };
-let replies = { stamp: '', parsed: null, source: null, error: '' };
+let replies = { stamp: '', parsed: null, source: null, error: '' }; // a downloaded copy she chose
+let sheet = store.loadSheetLink(); // { url, key }: the link to the RSVP sheet, once she has connected it
+// Practice mode never uses a saved link. It talks only to its own stand-in sheet (see startSheet),
+// so a practice run can never reach the real sheet, whatever folder it is pointed at.
+const practiceWasConnected = PRACTICE && !!sheet.url;
+if (PRACTICE) sheet = { url: '', key: sheet.key };
+// The replies as the sheet last gave them. They are kept here only, never in a file.
+// error: why the latest try failed, in words for her. failingSince: when the trouble began.
+let web = { parsed: null, at: 0, error: '', code: '', temporary: false, failedAt: 0, failingSince: 0 };
+let connectError = ''; // why her last press of Connect did not work
+let fetching = null; // the request to the sheet that is under way, if any
+let preparing = false; // true while the replies are fetched right before a batch goes out
+let practiceSheet = null; // practice mode only: the stand-in for the RSVP sheet
 let dateInfo = { stamp: '', days: {}, problems: [] };
 let links = store.loadLinks(); // replies she matched to a guest by hand
 let matched = { key: '', value: null };
@@ -163,12 +181,93 @@ function loadDates(force) {
   dateInfo = { stamp: store.datesStamp(), days: read.days, problems: read.problems };
 }
 
-/** Who on the list has replied, and what they said. null until a replies file is chosen. */
+/**
+ * The replies in use, or null when there are none: { from: 'sheet' | 'file', parsed, at, stamp }.
+ * Once the sheet is connected, the replies come from the sheet. A downloaded copy stands in
+ * only while the sheet cannot be reached, and only one she chose after that trouble began,
+ * so an older download is never used without her knowing.
+ */
+function inUse() {
+  const file =
+    replies.parsed && replies.source
+      ? { from: 'file', parsed: replies.parsed, at: replies.source.savedAt, stamp: 'file:' + replies.stamp }
+      : null;
+  if (!sheet.url) return file;
+  if (web.error && file && file.at >= web.failingSince) return file;
+  return web.parsed ? { from: 'sheet', parsed: web.parsed, at: web.at, stamp: 'sheet:' + web.at } : null;
+}
+
+/** Who on the list has replied, and what they said. null while there are no replies to go by. */
 function getMatch() {
-  if (!replies.parsed) return null;
-  const key = list.stamp + '|' + replies.stamp;
-  if (matched.key !== key) matched = { key, value: matchReplies(list.parsed.contacts, replies.parsed, links) };
+  const current = inUse();
+  if (!current) return null;
+  const key = list.stamp + '|' + current.stamp;
+  if (matched.key !== key) matched = { key, value: matchReplies(list.parsed.contacts, current.parsed, links) };
   return matched.value;
+}
+
+function noSheetCopy() {
+  return { parsed: null, at: 0, error: '', code: '', temporary: false, failedAt: 0, failingSince: 0 };
+}
+
+/**
+ * Gets the replies from the RSVP sheet. It never throws: what went wrong is kept for the
+ * page to show, and for reminderBlock to stop a reminder with. Two requests never run at
+ * once; a second caller is handed the first one.
+ */
+function refreshSheet() {
+  if (!sheet.url) return Promise.resolve();
+  if (fetching) return fetching;
+  const url = sheet.url;
+  const began = Date.now();
+  fetching = sheetLink
+    .fetchReplies({ url, key: sheet.key })
+    .then((got) => {
+      if (sheet.url !== url) return; // she changed or cut the link in the meantime
+      const parsed = parseReplies(got.rows, { defaultCountry: settings.defaultCountry, lines: got.lines });
+      if (parsed.error) throw Object.assign(new Error(`Your RSVP sheet answered, but its replies could not be read: ${parsed.error}.`), { forUser: true, code: 'answer' });
+      web = Object.assign(noSheetCopy(), { parsed, at: Date.now() });
+      matched = { key: '', value: null };
+    })
+    .catch((e) => {
+      if (sheet.url !== url) return;
+      const words = e && e.forUser ? e.message : 'Something went wrong inside the sender: ' + ((e && e.message) || e);
+      // The older copy is kept for the page to show. No reminder goes out from it.
+      web = Object.assign({}, web, {
+        error: words,
+        code: (e && e.code) || 'failed',
+        temporary: !!(e && e.temporary),
+        failedAt: Date.now(),
+        failingSince: web.failingSince || began,
+      });
+      matched = { key: '', value: null };
+      store.note(`RSVP sheet: ${web.code}: ${words}${e && e.technical ? ` [${e.technical}]` : ''}`); // never the link or the key
+    })
+    .finally(() => {
+      fetching = null;
+    });
+  return fetching;
+}
+
+/** Called whenever the page asks how things stand: gets the replies again when they are due. */
+function keepSheetFresh() {
+  if (!sheet.url || fetching || preparing || runner.busy()) return;
+  const last = Math.max(web.at, web.failedAt);
+  // A problem that only she can fix is not tried again as often as one that passes by itself.
+  const wait = !web.error ? SHEET_EVERY_MS : web.temporary ? SHEET_RETRY_MS : SHEET_EVERY_MS;
+  if (!last || Date.now() - last >= wait) refreshSheet();
+}
+
+/**
+ * Right before a batch of a reminder goes out: the replies as they are in the sheet at
+ * that moment. A request that was already under way began before she pressed the button,
+ * so it is waited for and then a new one is made.
+ */
+async function latestReplies() {
+  const send = getSend(currentId);
+  if (!send || send.group === 'evite' || !sheet.url) return;
+  if (fetching) await fetching;
+  await refreshSheet();
 }
 
 function audienceContext() {
@@ -208,13 +307,21 @@ function reminderBlock(send) {
   if (!send || send.group === 'evite') return '';
   const byDate = dateBlock(send, dateInfo.days, todayYmd());
   if (byDate) return byDate;
-  if (replies.error) return replies.error;
-  if (!replies.parsed || !replies.source) return 'Choose the replies file first, so the sender knows who has replied.';
-  const age = Date.now() - replies.source.savedAt;
-  if (age > REPLIES_MAX_AGE_MS) {
+  const current = inUse();
+  const oldFile = () => {
+    const age = Date.now() - current.at;
+    if (age <= REPLIES_MAX_AGE_MS) return '';
     return `The replies file was chosen ${ageWords(age)} ago. Download a fresh copy from your RSVP sheet and choose it, so that nobody who has replied since then gets the wrong reminder.`;
+  };
+  if (sheet.url) {
+    if (!web.error) return web.parsed ? '' : 'The sender is getting your RSVPs from your sheet. Try again in a moment.';
+    // The sheet cannot be reached. Only a copy she downloaded and chose since then stands in for it.
+    if (current && current.from === 'file') return oldFile();
+    return `The sender could not get the latest RSVPs from your sheet, and no reminder goes out from older replies. ${web.error} To try again, press "Try again" under RSVP replies in step 3.`;
   }
-  return '';
+  if (replies.error) return replies.error;
+  if (!current) return 'Connect your RSVP sheet in step 3 first, so the sender knows who has replied.';
+  return oldFile();
 }
 
 /** The picture that is sent: evite.jpg in her folder if there is one, else the one that came with the sender. */
@@ -266,6 +373,7 @@ const runner = new Runner({
   getSend: currentSend,
   getExtras: messageExtras,
   getBlock: () => reminderBlock(getSend(currentId)),
+  prepare: latestReplies,
   timeScale: PRACTICE ? Number(process.env.EVITE_SENDER_SPEED) || 1 : 1,
 });
 
@@ -298,11 +406,26 @@ function sendsView(context, today) {
 }
 
 function repliesView() {
+  const current = inUse();
   const match = getMatch();
+  const now = Date.now();
   const out = {
     source: replies.source,
     error: replies.error,
     loaded: !!match,
+    from: current ? current.from : '', // 'sheet' or 'file': where the replies in use came from
+    // The link to the RSVP sheet. Never the link itself or the key: the page has no use for them.
+    sheet: {
+      connected: !!sheet.url,
+      fetching: !!fetching,
+      has: !!web.parsed,
+      age: web.parsed ? ageWords(now - web.at) : '',
+      error: sheet.url ? web.error : '',
+      code: sheet.url ? web.code : '',
+      failedAge: web.error ? ageWords(now - web.failedAt) : '',
+      connectError,
+      practiceLink: practiceSheet ? practiceSheet.url : '',
+    },
     stale: false,
     age: '',
     oldWhenChosen: '', // how old the file already was when she chose it, when that is worth a warning
@@ -322,7 +445,7 @@ function repliesView() {
   if (!match) return out;
   const latest = [...match.byPhone.values()].concat(match.unmatched);
   out.counts = {
-    rows: replies.parsed.total,
+    rows: current.parsed.total,
     yes: latest.filter((r) => r.answer === 'yes').length,
     no: latest.filter((r) => r.answer === 'no').length,
     unclear: latest.filter((r) => r.answer === 'unclear').length,
@@ -341,7 +464,7 @@ function repliesView() {
     // The guests a reply from another phone could belong to.
     if (!m && out.unmatched.length && out.noReply.length < 1000) out.noReply.push({ phone: c.phone, name: c.name, display: c.display });
   }
-  out.problems = replies.parsed.problems.slice(0, 100);
+  out.problems = current.parsed.problems.slice(0, 100);
   return out;
 }
 
@@ -349,6 +472,7 @@ function view() {
   loadList(false);
   loadReplies(false);
   loadDates(false);
+  keepSheetFresh();
   if (store.logBlocked) store.writeLog();
   const send = currentSend();
   const context = audienceContext();
@@ -453,6 +577,7 @@ function view() {
     settings,
     limits: LIMITS,
     run: Object.assign({}, run, {
+      preparing, // the latest replies are being fetched, right before a batch
       nextBatch: next.map((c) => ({ name: c.name, phone: c.phone, display: c.display })),
       whyNot: runner.whyNot(),
       whyNotTest: runner.whyNot(true),
@@ -467,9 +592,12 @@ function view() {
 // ---- what the buttons do ----------------------------------------------------
 
 async function act(name, body) {
+  // While the latest replies are being fetched for a batch, everything else waits, as it does during a batch.
+  const working = () => runner.busy() || preparing;
+  if (preparing && ['test', 'send', 'clear', 'mark-sent', 'skip'].includes(name)) throw userError('The sender is already working.');
   switch (name) {
     case 'list': {
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       let buffer;
       if (typeof body.base64 === 'string') buffer = Buffer.from(body.base64, 'base64');
       else buffer = Buffer.from(String(body.text || ''), 'utf8');
@@ -478,7 +606,7 @@ async function act(name, body) {
       try {
         const rows = rowsFrom(buffer);
         if (looksLikeReplies(rows[0])) {
-          throw userError('This looks like the RSVP replies sheet, not your contact list. Use "Choose the replies file" for it. Nothing was changed.');
+          throw userError('This looks like the RSVP replies sheet, not your contact list. The replies go under "RSVP replies" in step 3. Nothing was changed.');
         }
         parsed = parseRows(rows, { defaultCountry: settings.defaultCountry });
       } catch (e) {
@@ -493,7 +621,10 @@ async function act(name, body) {
       return {};
     }
     case 'replies': {
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
+      if (sheet.url && !web.error) {
+        throw userError('The sender is connected to your RSVP sheet and gets the replies by itself. A downloaded copy is only for when the sheet cannot be reached. Nothing was changed.');
+      }
       let buffer;
       if (typeof body.base64 === 'string') buffer = Buffer.from(body.base64, 'base64');
       else buffer = Buffer.from(String(body.text || ''), 'utf8');
@@ -510,9 +641,77 @@ async function act(name, body) {
       loadReplies(true);
       return {};
     }
+    case 'sheet-connect': {
+      // She pasted the web app link of her RSVP script. With no link: connect again with the link the sender has.
+      if (working()) throw userError('Wait until the sender has stopped.');
+      const typed = body.link === undefined || body.link === '' ? sheet.url : body.link;
+      const link = sheetLink.checkLink(typed, PRACTICE);
+      if (!link.ok) {
+        connectError = link.problem;
+        throw userError(link.problem);
+      }
+      if (fetching) await fetching;
+      if (working()) throw userError('Wait until the sender has stopped.');
+      // The key is made once and saved before it is used, so that it can never be lost after the script has taken it.
+      const key = sheet.key || sheetLink.newKey();
+      if (!sheet.key) {
+        try {
+          store.saveSheetLink({ url: sheet.url, key });
+        } catch (e) {
+          throw userError(`Could not save to rsvp-sheet-link.json in your folder (${e.message}). Nothing was changed.`);
+        }
+        sheet = { url: sheet.url, key };
+      }
+      let got;
+      try {
+        // Held in "fetching" while it runs, so that no other request to the sheet starts beside it.
+        const attempt = sheetLink.fetchReplies({ url: link.url, key, pair: true });
+        fetching = attempt.then(
+          () => {},
+          () => {}
+        ).finally(() => {
+          fetching = null;
+        });
+        got = await attempt;
+        await fetching;
+      } catch (e) {
+        connectError = e.forUser ? e.message : 'Something went wrong inside the sender: ' + e.message;
+        store.note(`RSVP sheet, connecting: ${e.code || 'failed'}: ${connectError}${e.technical ? ` [${e.technical}]` : ''}`);
+        throw userError(connectError);
+      }
+      const parsed = parseReplies(got.rows, { defaultCountry: settings.defaultCountry, lines: got.lines });
+      if (parsed.error) {
+        connectError = `Your RSVP sheet answered, but its replies could not be read: ${parsed.error}.`;
+        throw userError(connectError);
+      }
+      store.saveSheetLink({ url: link.url, key });
+      sheet = { url: link.url, key };
+      web = Object.assign(noSheetCopy(), { parsed, at: Date.now() });
+      connectError = '';
+      matched = { key: '', value: null };
+      return {};
+    }
+    case 'sheet-refresh': {
+      if (working()) throw userError('Wait until the sender has stopped.');
+      if (!sheet.url) throw userError('Connect your RSVP sheet first.');
+      if (fetching) await fetching;
+      await refreshSheet();
+      if (web.error) throw userError(web.error);
+      return {};
+    }
+    case 'sheet-disconnect': {
+      if (working()) throw userError('Wait until the sender has stopped.');
+      // The key is kept, so that connecting again later needs nothing done in the script.
+      store.saveSheetLink({ url: '', key: sheet.key });
+      sheet = { url: '', key: sheet.key };
+      web = noSheetCopy();
+      connectError = '';
+      matched = { key: '', value: null };
+      return {};
+    }
     case 'link-reply': {
       // She says whose reply this is: a reply sent from a phone that is not on her list.
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       const match = getMatch();
       const key = String(body.key || '');
       const phone = String(body.phone || '');
@@ -526,7 +725,7 @@ async function act(name, body) {
       return {};
     }
     case 'unlink-reply': {
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       const key = String(body.key || '');
       if (!(key in links)) throw userError('That reply was not matched by you.');
       links = Object.assign({}, links);
@@ -536,7 +735,7 @@ async function act(name, body) {
       return {};
     }
     case 'choose-send': {
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       const send = getSend(body.id);
       if (!send) throw userError('The page asked for something the sender does not know.');
       if (currentId !== send.id) runner.notice = null; // the last result line belonged to what was chosen before
@@ -544,7 +743,7 @@ async function act(name, body) {
       return {};
     }
     case 'picture': {
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       const send = getSend(currentId);
       if (send.group === 'evite') throw userError('The evite always goes with its picture.');
       settings = store.saveSettings({ pictures: Object.assign({}, settings.pictures, { [send.id]: !!body.on }) });
@@ -564,16 +763,17 @@ async function act(name, body) {
       return {};
     }
     case 'settings':
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       settings = store.saveSettings(body || {});
       loadList(true);
       loadReplies(true);
+      refreshSheet(); // phone numbers in the replies are read by the same settings
       return {};
     case 'connect':
       wa.connect().catch((e) => store.note('connect: ' + (e && e.stack ? e.stack : e)));
       return {};
     case 'unlink':
-      if (runner.busy()) throw userError('Wait until the sender has stopped.');
+      if (working()) throw userError('Wait until the sender has stopped.');
       try {
         await wa.unlink();
       } catch (e) {
@@ -584,11 +784,26 @@ async function act(name, body) {
       runner.sendTest(Array.isArray(body.numbers) ? body.numbers : String(body.numbers || '').split(/[,;\n]+/));
       return {};
     case 'send': {
+      if (runner.busy()) throw userError('The sender is already working.');
+      // The page says which message the batch on its screen is for. It must still be the one chosen here.
+      const wanted = currentId;
+      if (body.send !== undefined && body.send !== wanted) throw userError('What is being sent was changed. Look at the batch again, then send it.');
       // A reminder whose planned day has not come goes out only when the page says she confirmed that very day.
-      const plan = schedule(getSend(currentId), dateInfo.days, todayYmd());
+      const plan = schedule(getSend(wanted), dateInfo.days, todayYmd());
       if (plan.state === 'future' && body.early !== plan.planned) {
         throw userError(`This reminder is planned for ${plan.plannedText}, which has not come yet. Press the send button again and confirm, if you want it to go today.`);
       }
+      const first = runner.whyNot(true); // WhatsApp, the picture, the message: no need to ask the sheet if one of these is in the way
+      if (first) throw userError(first);
+      // For a reminder: the replies as they are in the sheet right now. If someone has replied
+      // since the batch was shown, the batch no longer matches, and she is shown the new one.
+      preparing = true;
+      try {
+        await latestReplies();
+      } finally {
+        preparing = false;
+      }
+      if (currentId !== wanted) throw userError('What is being sent was changed. Look at the batch again, then send it.');
       runner.sendBatch(body.phones);
       return {};
     }
@@ -741,12 +956,35 @@ async function shutdown(code) {
   const force = setTimeout(() => process.exit(code), 6000);
   force.unref();
   try {
+    if (practiceSheet) await practiceSheet.close();
     await wa.close();
   } catch (e) {
     // closing anyway
   }
   server.close(() => process.exit(code));
   setTimeout(() => process.exit(code), 500).unref();
+}
+
+/** The first look at the RSVP sheet, when the sender opens. */
+function startSheet() {
+  if (!PRACTICE) {
+    // A link from a practice run never reaches the real sender, and the other way round.
+    if (sheet.url && !sheetLink.checkLink(sheet.url, false).ok) sheet = { url: '', key: sheet.key };
+    refreshSheet();
+    return;
+  }
+  // Practice mode: a stand-in sheet on this computer, with made-up replies. Its address
+  // changes each time, so a connection from an earlier practice run is pointed at the new one.
+  require('./lib/practice-sheet')
+    .startPracticeSheet(store.dir)
+    .then((stand) => {
+      practiceSheet = stand;
+      if (practiceWasConnected && !sheet.url) {
+        sheet = { url: stand.url, key: sheet.key };
+        refreshSheet();
+      }
+    })
+    .catch((e) => store.note('practice sheet: ' + (e && e.stack ? e.stack : e)));
 }
 
 function started() {
@@ -763,6 +1001,7 @@ function started() {
   console.log('  Keep this window open while you send. To finish, press Quit on the page.');
   console.log('');
   system.keepAwake();
+  startSheet();
   if (!flag('no-open')) system.openUrl(pageUrl());
   if (!flag('no-connect')) wa.connect().catch((e) => store.note('connect: ' + (e && e.stack ? e.stack : e)));
 }

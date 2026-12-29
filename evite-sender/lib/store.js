@@ -6,7 +6,9 @@
  *
  *   contacts.xlsx        the contact list, as an Excel workbook, or
  *   contacts.csv         the contact list, as a CSV file (the newer of the two is used)
- *   replies.xlsx / .csv  the RSVP replies, downloaded from the RSVP sheet (for the reminders)
+ *   rsvp-sheet-link.json the link to the RSVP sheet and this computer's private key for it
+ *                        (the replies themselves are fetched when needed and never saved)
+ *   replies.xlsx / .csv  a downloaded copy of the RSVP replies, for when the sheet cannot be reached
  *   replies-info.json    how old that file was when she chose it
  *   reminder-dates.txt   the dates: the engagement, the last day to RSVP, and each reminder
  *   reply-links.json     replies she matched to a guest by hand (a reply from another phone)
@@ -116,6 +118,7 @@ class Store {
       repliesCsv: path.join(this.dir, 'replies.csv'),
       repliesXlsx: path.join(this.dir, 'replies.xlsx'),
       repliesInfo: path.join(this.dir, 'replies-info.json'),
+      sheetLink: path.join(this.dir, 'rsvp-sheet-link.json'),
       dates: path.join(this.dir, 'reminder-dates.txt'),
       links: path.join(this.dir, 'reply-links.json'),
       trouble: path.join(this.dir, 'sender-trouble.txt'),
@@ -247,6 +250,28 @@ class Store {
     } catch (e) {
       return null;
     }
+  }
+
+  /**
+   * The link to the RSVP sheet: { url, key }. url is '' until she connects it.
+   * key is this computer's private key for the sheet's script. It is made once and
+   * kept even when she disconnects, so that connecting again needs no step in the script.
+   */
+  loadSheetLink() {
+    const out = { url: '', key: '' };
+    try {
+      const saved = JSON.parse(this._read(this.files.sheetLink) || '{}');
+      if (saved && typeof saved.key === 'string' && /^[A-Za-z0-9_-]{32,128}$/.test(saved.key)) out.key = saved.key;
+      if (out.key && typeof saved.url === 'string' && /^https?:\/\/[^\s]{10,300}$/.test(saved.url)) out.url = saved.url;
+    } catch (e) {
+      // an unreadable file means not connected; she connects again
+    }
+    return out;
+  }
+
+  saveSheetLink(link) {
+    const text = JSON.stringify({ url: (link && link.url) || '', key: (link && link.key) || '' }, null, 2) + '\n';
+    this._writeAtomic(this.files.sheetLink, text);
   }
 
   /** The replies she matched to a guest by hand: { last ten digits of the number on the RSVP: the guest's number on the list }. */

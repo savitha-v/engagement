@@ -83,11 +83,19 @@ function looksLikeReplies(headerRow) {
  *   { error, columns, total, replies, problems }
  * replies: [{ line, name, raw, phone, key, answer, adults, children, at }]  in the order of the sheet
  * problems: [{ line, name, raw, problem }]  rows that could not be used
+ * options.lines, when the rows came straight from the sheet, says which line of the
+ * sheet each row is, so that she can find a reply there by its row number.
  */
 function parseReplies(inputRows, options) {
   const defaultCountry = (options && options.defaultCountry) || '1';
+  const given = options && Array.isArray(options.lines) ? options.lines : null;
+  const lineOf = new Map();
   const rows = (inputRows || [])
-    .map((cells) => Array.from(cells || [], (c) => String(c == null ? '' : c).replace(/\s+/g, ' ').trim()))
+    .map((cells, i) => {
+      const clean = Array.from(cells || [], (c) => String(c == null ? '' : c).replace(/\s+/g, ' ').trim());
+      if (given && Number.isInteger(given[i])) lineOf.set(clean, given[i]);
+      return clean;
+    })
     .filter((cells) => cells.some((c) => c !== ''));
   const out = { error: '', columns: {}, total: 0, replies: [], problems: [] };
   if (!rows.length) {
@@ -122,7 +130,7 @@ function parseReplies(inputRows, options) {
   const data = rows.slice(1);
   out.total = data.length;
   data.forEach((r, i) => {
-    const line = i + 2;
+    const line = lineOf.has(r) ? lineOf.get(r) : i + 2;
     const name = r[col.name] || '';
     const raw = r[col.phone] || '';
     const answer = readAnswer(r[col.answer]);

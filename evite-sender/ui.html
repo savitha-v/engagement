@@ -82,6 +82,9 @@
   table.sends td { vertical-align: middle; }
   .bubble.plain { max-width: 300px; }
   select { font: inherit; font-size: 14px; max-width: 250px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; color: var(--ink); }
+  ol { margin: 8px 0; padding-left: 22px; }
+  ol li { margin: 4px 0; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -124,12 +127,36 @@
 
     <h3>RSVP replies</h3>
     <div id="replies"></div>
-    <div id="repliesMore"></div>
-    <div class="row">
-      <button data-act="choose-replies">Choose the replies file</button>
-      <input type="file" id="repliesFile" accept=".xlsx,.csv" hidden>
-      <span class="hint">In your RSVP sheet in Google Sheets, click File, then Download, then Microsoft Excel (.xlsx), and choose that file here. Download a fresh copy on the day you send a reminder.</span>
+    <div id="sheetConnect" hidden>
+      <div class="row">
+        <input type="text" id="sheetLink" placeholder="Paste the web app link from your RSVP script here" aria-label="The web app link from your RSVP script" autocomplete="off" spellcheck="false">
+        <button class="primary" data-act="sheet-connect" id="sheetButton">Connect</button>
+      </div>
+      <details>
+        <summary>Where the link comes from (you do this once)</summary>
+        <ol>
+          <li>Open your RSVP script at script.google.com (the project named Engagement RSVP). Paste the newest script over the old one, click Save, and run <code>cleanup</code> once, as for any update.</li>
+          <li>Click <b>Deploy</b> at the top right, then <b>New deployment</b>.</li>
+          <li>Click the gear beside &ldquo;Select type&rdquo; and choose <b>Web app</b>.</li>
+          <li>Set &ldquo;Execute as&rdquo; to <b>Me</b>, and &ldquo;Who has access&rdquo; to <b>Anyone</b>. Click <b>Deploy</b>. If Google asks, click Authorize access and allow it.</li>
+          <li>Copy the &ldquo;Web app&rdquo; link, which ends in <code>/exec</code>. Paste it in the box above and click Connect.</li>
+        </ol>
+        <p class="hint">Your sheet stays private and is not shared with anyone. &ldquo;Anyone&rdquo; only lets this sender ask without a Google sign-in. The script answers the first sender that connects and nobody else: this sender proves itself with a private key that it makes and keeps on this computer, so a browser, or anyone who somehow had the link, gets nothing. Keep the link to yourself all the same.</p>
+      </details>
     </div>
+    <div id="sheetPractice" class="row" hidden>
+      <button class="primary" data-act="sheet-practice">Connect the practice sheet</button>
+      <span class="hint">Practice mode has its own sheet of made-up replies: the file <code>practice-replies.csv</code> in the practice folder. Add or change rows there to see how the reminders follow. It never touches your real RSVP sheet.</span>
+    </div>
+    <div id="repliesMore"></div>
+    <details id="fileBox" hidden>
+      <summary>Use a downloaded copy of the sheet instead</summary>
+      <div class="row">
+        <button data-act="choose-replies">Choose the downloaded copy</button>
+        <input type="file" id="repliesFile" accept=".xlsx,.csv" hidden>
+        <span class="hint">In your RSVP sheet in Google Sheets, click File, then Download, then Microsoft Excel (.xlsx), and choose that file here. A reminder goes out from a downloaded copy only if it was chosen in the last 12 hours.</span>
+      </div>
+    </details>
 
     <h3>The dates</h3>
     <div id="dates"></div>
@@ -202,6 +229,7 @@
   var confirming = false;
   var msgDirty = false, msgTimer = null, msgSend = null; // msgSend: whose message the box is showing
   var testTouched = false, paceLoaded = false;
+  var connecting = false, wasFailing = false; // the RSVP sheet: a press of Connect under way; whether it could not be reached at the last look
   var closed = false, misses = 0;
 
   function $(id) { return document.getElementById(id); }
@@ -338,7 +366,7 @@
       else if (x.state === 'unreadable') day = '<span class="chip bad">The date cannot be read</span>';
       else day = esc(x.planned) + ' ' + dayChip(x) + (x.note ? '<div class="hint">' + esc(x.note) + '</div>' : '');
       if (x.group === 'evite') goes = 'Everyone on your list: ' + people(x.people);
-      else if (x.needsReplies) goes = '<span class="hint">Needs the replies file</span>';
+      else if (x.needsReplies) goes = '<span class="hint">Needs your RSVP replies</span>';
       else if (!x.people) goes = 'Nobody right now' + (x.leftOut ? '<div class="hint">On your list: ' + esc(x.leftOut) + '.</div>' : '');
       else goes = people(x.people) + (x.group === 'yes' ? ' who said yes' : ' with no reply yet');
       var soFar = x.people || x.sent ? x.sent + ' sent, ' + x.waiting + ' waiting' : '';
@@ -349,22 +377,73 @@
     setHtml('sends', h);
   }
 
+  // "37 replies: 30 said yes, 5 declined. All of them are from people on your list."
+  function tally(c) {
+    var n = c.yes + c.no + c.unclear;
+    if (!n) return '<b>No RSVPs yet.</b>';
+    return '<b>' + (n === 1 ? '1 reply' : n + ' replies') + '</b>: ' + c.yes + ' said yes, ' + c.no + ' declined' + (c.unclear ? ', and ' + c.unclear + ' could not be read as yes or no' : '') + '. ' +
+      (c.onList === n ? (n === 1 ? 'It is from someone on your list.' : 'All of them are from people on your list.') : c.onList + ' of them ' + (c.onList === 1 ? 'is' : 'are') + ' from people on your list.') +
+      (c.repeated ? ' ' + (c.repeated === 1 ? '1 number' : c.repeated + ' numbers') + ' replied more than once; the latest reply counts.' : '');
+  }
+
+  // The replies from a downloaded copy she chose.
+  function fileLines(R) {
+    var c = R.counts, n = c.yes + c.no + c.unclear, h = '';
+    h += '<p><b>' + (n === 1 ? '1 reply' : n + ' replies') + '</b> in <code>' + esc(R.source.name) + '</code>, chosen ' + esc(R.age) + ' ago: ' +
+      c.yes + ' said yes, ' + c.no + ' declined' + (c.unclear ? ', and ' + c.unclear + ' could not be read as yes or no' : '') + '. ' +
+      (c.onList === n ? 'All of them are from people on your list.' : c.onList + ' of them ' + (c.onList === 1 ? 'is' : 'are') + ' from people on your list.') +
+      (c.repeated ? ' ' + (c.repeated === 1 ? '1 number' : c.repeated + ' numbers') + ' replied more than once; the latest reply counts.' : '') + '</p>';
+    if (!n) h += '<div class="note bad">This file has no replies in it. If guests have replied, check that you chose the download from your RSVP sheet.</div>';
+    if (R.stale) h += '<div class="note bad">This file was chosen ' + esc(R.age) + ' ago. Download a fresh copy from your RSVP sheet before you send a reminder, so that nobody who has replied since then gets the wrong one.</div>';
+    else if (R.oldWhenChosen) h += '<div class="note info">The file you chose was already ' + esc(R.oldWhenChosen) + ' old. If it is an earlier download, download a fresh copy from your RSVP sheet and choose that one instead.</div>';
+    return h;
+  }
+
   function renderReplies() {
-    var R = S.replies, h = '';
-    if (R.error) h += '<div class="note bad">' + esc(R.error) + '</div>';
-    if (!R.source) {
-      h += '<p>No replies file yet. The reminders need it, so that each one goes only to the right guests. The evite does not need it.</p>';
-    } else if (R.loaded) {
-      var c = R.counts, n = c.yes + c.no + c.unclear;
-      h += '<p><b>' + (n === 1 ? '1 reply' : n + ' replies') + '</b> in <code>' + esc(R.source.name) + '</code>, chosen ' + esc(R.age) + ' ago: ' +
-        c.yes + ' said yes, ' + c.no + ' declined' + (c.unclear ? ', and ' + c.unclear + ' could not be read as yes or no' : '') + '. ' +
-        (c.onList === n ? 'All of them are from people on your list.' : c.onList + ' of them ' + (c.onList === 1 ? 'is' : 'are') + ' from people on your list.') +
-        (c.repeated ? ' ' + (c.repeated === 1 ? '1 number' : c.repeated + ' numbers') + ' replied more than once; the latest reply counts.' : '') + '</p>';
-      if (!n) h += '<div class="note bad">This file has no replies in it. If guests have replied, check that you chose the download from your RSVP sheet.</div>';
-      if (R.stale) h += '<div class="note bad">This file was chosen ' + esc(R.age) + ' ago. Download a fresh copy from your RSVP sheet before you send a reminder, so that nobody who has replied since then gets the wrong one.</div>';
-      else if (R.oldWhenChosen) h += '<div class="note info">The file you chose was already ' + esc(R.oldWhenChosen) + ' old. If it is an earlier download, download a fresh copy from your RSVP sheet and choose that one instead.</div>';
+    var R = S.replies, K = R.sheet, h = '', idle = S.run.phase === 'idle' && !S.run.preparing;
+    var failing = K.connected && !!K.error;
+    var BY_ITSELF = 'The sender gets the latest replies by itself: when it opens, every few minutes while this page is open, and again right before each reminder goes out.';
+    if (K.connected) {
+      if (failing) {
+        h += '<div class="note bad"><b>The sender could not get the latest RSVPs from your sheet</b> (it tried ' + esc(K.failedAge) + ' ago). ' + esc(K.error) + ' ' +
+          (R.from === 'file' ? 'Until the sheet answers again, the sender goes by the copy you downloaded.' : 'No reminder goes out from older replies. If this cannot be fixed right now, use a downloaded copy of the sheet, below.') + '</div>';
+      }
+      if (R.from === 'sheet') {
+        h += failing
+          ? '<p>Shown here are the replies as they were ' + esc(K.age) + ' ago. ' + tally(R.counts) + '</p>'
+          : '<p><span class="ok"><b>Connected to your RSVP sheet.</b></span> ' + tally(R.counts) + ' <span class="hint">Checked ' + esc(K.age) + ' ago.</span></p><p class="hint">' + BY_ITSELF + '</p>';
+      } else if (R.from === 'file') {
+        h += fileLines(R);
+      } else if (!failing) {
+        h += '<p class="busy">Getting your RSVPs from your sheet.</p>';
+      }
+      var again = K.code === 'key' || K.code === 'unpaired' || K.code === 'taken';
+      h += '<div class="row">' +
+        (again ? '<button class="primary" data-act="sheet-again"' + (idle && !connecting ? '' : ' disabled') + '>' + (connecting ? 'Connecting' : 'Connect again') + '</button>' : '') +
+        '<button data-act="sheet-refresh"' + (idle && !K.fetching ? '' : ' disabled') + '>' + (K.fetching ? 'Getting the latest' : failing ? 'Try again' : 'Get the latest now') + '</button>' +
+        '<button class="link" data-act="sheet-disconnect">Disconnect from the sheet</button></div>';
+      if (K.connectError) h += '<div class="note bad">' + esc(K.connectError) + '</div>';
+    } else {
+      if (R.error) h += '<div class="note bad">' + esc(R.error) + '</div>';
+      if (R.loaded && R.from === 'file') h += fileLines(R);
+      else h += '<p>The reminders need your RSVP replies, so that each one goes only to the right guests. The evite does not need them.</p>';
+      h += S.practice
+        ? '<p><b>Connect the practice sheet</b> to see how it works. With the real sender, you connect your RSVP sheet once, and the sender gets the replies by itself from then on.</p>'
+        : '<p><b>Connect your RSVP sheet</b> once, and the sender gets the replies by itself from then on: when it opens, every few minutes while this page is open, and again right before each reminder goes out.' +
+          (R.loaded ? ' You will not need to download the sheet again.' : '') + '</p>';
+      if (connecting) h += '<p class="busy">Connecting to your RSVP sheet.</p>';
+      else if (K.connectError) h += '<div class="note bad">' + esc(K.connectError) + '</div>';
     }
     setHtml('replies', h);
+
+    // The parts with a box to type in or a file to choose stay as they are, and are only shown or hidden.
+    $('sheetConnect').hidden = K.connected || S.practice;
+    $('sheetPractice').hidden = K.connected || !S.practice || !K.practiceLink;
+    $('sheetButton').disabled = connecting || !idle;
+    var box = $('fileBox');
+    box.hidden = K.connected && !failing;
+    if (failing && !wasFailing) box.open = true; // when the sheet cannot be reached, the way around it is shown at once
+    wasFailing = failing;
 
     // The tables are drawn apart from the line above, whose "chosen ... ago" changes by the minute,
     // so that a list she has open to choose from is not redrawn under her.
@@ -392,7 +471,7 @@
           }).join('') + '</table></details>';
       }
       if (R.problems.length) {
-        more += '<details><summary>' + (R.problems.length === 1 ? '1 row' : R.problems.length + ' rows') + ' in the replies file could not be used</summary>' +
+        more += '<details><summary>' + (R.problems.length === 1 ? '1 row' : R.problems.length + ' rows') + ' of the RSVP replies could not be used</summary>' +
           '<table><tr><th>Row</th><th>Name</th><th>As typed</th><th>Why</th></tr>' +
           R.problems.map(function (u) { return '<tr><td class="num">' + u.line + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.raw) + '</td><td>' + esc(u.problem) + '</td></tr>'; }).join('') + '</table></details>';
       }
@@ -437,7 +516,7 @@
     if (!testTouched && !box.value && S.whatsapp.meDisplay) box.value = S.whatsapp.meDisplay;
     $('testButton').disabled = S.run.phase !== 'idle' || !!S.run.whyNotTest;
     var intro = 'Send ' + (isEvite() ? 'the evite' : 'this reminder') + ' to your own number, or to yours and one more, to see exactly what guests will get. A test never counts as sent' +
-      (isEvite() ? '.' : ', and it needs neither the replies file nor the planned day.');
+      (isEvite() ? '.' : ', and it needs neither your RSVP replies nor the planned day.');
     if (S.send.group === 'yes') intro += ' For a number that is not among the guests who said yes, the test shows a made-up party of 2 adults and 1 child.';
     setHtml('testIntro', intro);
     var h = '';
@@ -473,10 +552,12 @@
         '<div class="row"><button data-act="stop">Stop here</button></div>';
     } else if (r.phase === 'testing') {
       h += '<p class="hint">A test is going out. The next batch can be sent when it is done.</p>';
+    } else if (r.preparing) {
+      h += '<p class="busy">Getting the latest RSVPs from your sheet, so that nobody who has just replied gets this reminder.</p>';
     } else if (!n) {
       if (!S.list.count) h += '<p class="hint">Choose your list first.</p>';
       else if (isEvite()) h += '<p class="ok"><b>Everyone on your list has a result.</b> Nobody is waiting.</p>';
-      else if (!S.replies.loaded) h += '<p class="hint">Choose the replies file in step 3 first, so the sender knows who gets this reminder.</p>';
+      else if (!S.replies.loaded) h += '<p class="hint">' + (S.replies.sheet.connected ? 'The sender does not have your RSVP replies yet. Look under &ldquo;RSVP replies&rdquo; in step 3.' : 'Connect your RSVP sheet in step 3 first, so the sender knows who gets this reminder.') + '</p>';
       else {
         h += S.send.people ? '<p class="ok"><b>Everyone this reminder goes to has a result.</b> Nobody is waiting.</p>' : '<p><b>Nobody gets this reminder right now.</b></p>';
         if (S.send.leftOut) h += '<p class="hint">Not included, from your list: ' + esc(S.send.leftOut) + '.</p>';
@@ -539,7 +620,7 @@
     if (filter === 'not_on_whatsapp' && rows.length) {
       h += '<div class="row" style="margin:0 0 10px"><button class="small" data-act="copy-list">Copy these names and numbers</button><button class="small" data-act="save-list">Save them as a file</button><span class="hint">These are the people who need a text instead.</span></div>';
     }
-    if (!rows.length) h += '<p class="hint">' + (total ? 'Nobody here.' : isEvite() ? 'Your list will show here.' : withReply ? 'Nobody gets this reminder right now.' : 'The guests for this reminder will show here once the replies file is chosen.') + '</p>';
+    if (!rows.length) h += '<p class="hint">' + (total ? 'Nobody here.' : isEvite() ? 'Your list will show here.' : withReply ? 'Nobody gets this reminder right now.' : 'The guests for this reminder will show here once the sender has your RSVP replies.') + '</p>';
     else {
       h += '<div class="tablewrap"><table><tr><th></th><th>Name</th><th>Number</th>' + (withReply ? '<th>RSVP</th>' : '') + '<th>Result</th><th>When</th><th></th></tr>' + rows.map(function (p, i) {
         var actions = '';
@@ -608,6 +689,18 @@
     else if (a === 'unlink') { if (b.getAttribute('data-sure')) act('unlink'); else { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to unlink'; } }
     else if (a === 'choose') $('file').click();
     else if (a === 'choose-replies') $('repliesFile').click();
+    else if (a === 'sheet-connect' || a === 'sheet-practice' || a === 'sheet-again') {
+      var ask = {};
+      if (a === 'sheet-connect') { ask.link = $('sheetLink').value; if (!ask.link.trim()) return toast('Paste the web app link first.', true); }
+      if (a === 'sheet-practice') ask.link = S.replies.sheet.practiceLink;
+      connecting = true; renderReplies();
+      api('sheet-connect', ask).then(function () {
+        connecting = false; $('sheetLink').value = ''; render();
+        toast('Connected to your RSVP sheet. The sender now gets the replies by itself.');
+      }, function (e) { connecting = false; render(); toast(e.message, true); refresh(); });
+    }
+    else if (a === 'sheet-refresh') act('sheet-refresh', {}).then(function () { toast('Up to date with your RSVP sheet.'); }, function () { refresh(); });
+    else if (a === 'sheet-disconnect') { if (b.getAttribute('data-sure')) act('sheet-disconnect', {}, 'Disconnected from your RSVP sheet.'); else { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to disconnect'; } }
     else if (a === 'open-dates') act('open', { what: 'dates' });
     else if (a === 'unlink-reply') act('unlink-reply', { key: b.getAttribute('data-key') }).catch(function () {});
     else if (a === 'choose-send') {
@@ -623,7 +716,7 @@
     else if (a === 'send-no') { confirming = false; renderSend(); }
     else if (a === 'send-yes') {
       confirming = false;
-      var order = { phones: S.run.nextBatch.map(function (p) { return p.phone; }) };
+      var order = { phones: S.run.nextBatch.map(function (p) { return p.phone; }), send: S.send.id }; // send: the message this batch was shown for
       if (S.send.state === 'future') order.early = S.send.plannedDay; // she said yes to sending before the planned day
       saveMessageNow().then(function () { return act('send', order); }).catch(function () { renderSend(); });
     }

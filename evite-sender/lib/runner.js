@@ -50,6 +50,9 @@ class Runner {
     this.getSend = deps.getSend || (() => EVITE);
     this.getExtras = deps.getExtras || (() => ({})); // () => { eventDate, rsvpBy } for the message
     this.getBlock = deps.getBlock || (() => ''); //     () => why this send cannot go out today, or ''
+    // async () => whatever has to be brought up to date before a batch that starts by itself
+    // (the latest RSVP replies, for a reminder). It never throws; getBlock says how it went.
+    this.prepare = deps.prepare || (async () => {});
     this.timeScale = deps.timeScale || 1; // above 1 shortens every wait (practice runs and tests only)
     this.random = deps.random || Math.random;
     this.now = deps.now || Date.now;
@@ -300,7 +303,8 @@ class Runner {
       const settings = this.getSettings();
       // The fuller the batch, the longer the pause before the next one may start.
       const share = Math.min(1, out.sent / settings.batchSize);
-      this.nextAllowedAt = this.now() + (settings.breakMinMin * 60000 * share) / this.timeScale;
+      // In whole milliseconds: a pause shorter than the clock can measure (sped-up practice runs and tests) is no pause.
+      this.nextAllowedAt = this.now() + Math.floor((settings.breakMinMin * 60000 * share) / this.timeScale);
 
       const summary = this._summary(total);
       if (out.stopReason) return this._idle('stopped', `${out.stopReason} ${summary}`);
@@ -314,6 +318,8 @@ class Runner {
       this.current = null;
       this.batch = this.nextBatch().map((c) => c.phone);
       await this._sleep(this._between(settings.breakMinMin, settings.breakMaxMin) * 60000);
+      if (this.stopRequested || !this.keepGoing) return this._idle('stopped', `Stopped by you before the next batch. ${summary}`);
+      await this.prepare();
       if (this.stopRequested || !this.keepGoing) return this._idle('stopped', `Stopped by you before the next batch. ${summary}`);
       const why = this.whyNot();
       if (why) return this._idle('stopped', `${why} ${summary}`);

@@ -6,8 +6,10 @@ from her own WhatsApp. Later it sends the reminders: to guests who said yes,
 and to guests who have not replied.
 
 **The contact list and the RSVP replies never go in this repository.** The
-sender keeps the list, the replies, the log, and its link to WhatsApp in a
-folder on the computer (`Evite sender` in the home folder), outside the code.
+sender keeps the list, the log, its link to WhatsApp, and its link to the RSVP
+sheet in a folder on the computer (`Evite sender` in the home folder), outside
+the code. The RSVP replies are fetched from the sheet when they are needed and
+are not saved in any file.
 
 ## How it works
 
@@ -65,12 +67,31 @@ one, and the message, the test, and the send button below it belong to that one.
 
 Guests who declined get no reminders.
 
-**Who has replied** comes from the RSVP sheet. On the day of a reminder,
-download it (in Google Sheets: File, Download, Microsoft Excel) and choose that
-file on the page. A reply belongs to a guest when the phone numbers match. A
-reply from another phone is matched by name when exactly one guest has that
-name; any other is listed on the page, where you can say whose it is. A
-reminder is not sent from a replies file that was chosen more than 12 hours ago.
+**Who has replied** comes straight from the RSVP sheet, which stays private.
+A script that belongs to the sheet (it is kept with the sheet, not in this
+repository) is deployed as a web app, and the page's Connect box takes that web
+app's link, once. From then on the sender gets the replies by itself: when it
+opens, every ten minutes while its page is open, and again right before each
+batch of a reminder, so a guest who has just replied is not reminded. If the
+replies changed since a batch was shown, the page shows the new batch and asks
+again.
+
+The script answers only the first sender that connects. That sender proves
+itself with a key that it makes on this computer and keeps in its folder; the
+script stores only a fingerprint of it. The page is told neither the link nor
+the key. The sender is given each reply's row, time, name, phone number,
+answer, and party size, and nothing else from the sheet.
+
+If the sheet cannot be reached, no reminder goes out from older replies, and
+the page says why. The way around it is a downloaded copy of the sheet (in
+Google Sheets: File, Download, Microsoft Excel), chosen on the page after the
+trouble began and no more than 12 hours before the reminder goes out. A sender
+with no sheet connected works from a downloaded copy alone, by the same
+12-hour rule.
+
+A reply belongs to a guest when the phone numbers match. A reply from another
+phone is matched by name when exactly one guest has that name; any other is
+listed on the page, where you can say whose it is.
 
 **The dates** are in `reminder-dates.txt` in the sender's folder, as lines such
 as `YES_REMINDER_1 = March 28, 2027`. The page's "Change the dates" button
@@ -95,8 +116,9 @@ that with the checkbox under the message.
 | File | What it is |
 | --- | --- |
 | `contacts.xlsx` or `contacts.csv` | The list in use. The newer of the two is read. |
-| `replies.xlsx` or `replies.csv` | The RSVP replies in use, for the reminders. |
-| `replies-info.json` | How old the replies file was when you chose it. |
+| `rsvp-sheet-link.json` | The link to the RSVP sheet and this computer's key for it. Never share it. |
+| `replies.xlsx` or `replies.csv` | A downloaded copy of the RSVP replies, for when the sheet cannot be reached. |
+| `replies-info.json` | How old that copy was when you chose it. |
 | `reply-links.json` | Replies from another phone that you matched to a guest. |
 | `reminder-dates.txt` | The engagement day, the last day to RSVP, and the day of each reminder. |
 | `message.txt` | The message that goes with the evite. |
@@ -116,8 +138,14 @@ folder (`Evite sender practice`). Nothing is sent to anyone. Numbers ending in
 check", and "send did not finish". To try a reminder's day ahead of time, start
 practice mode with a pretend date, such as `EVITE_SENDER_TODAY=2027-03-14 npm run practice`.
 
+Practice mode has a stand-in for the RSVP sheet too. Its made-up replies are
+the rows of `practice-replies.csv` in the practice folder, and it answers the
+way the real web app does. Practice mode takes no other link, so it can never
+reach the real sheet.
+
 `npm test` runs the checks for list reading, number handling, batch sending,
-the dates, the replies, who gets which reminder, and a whole round in practice mode.
+the dates, the replies, the link to the RSVP sheet, who gets which reminder,
+and whole rounds in practice mode.
 
 If WhatsApp changes and the helper stops working, the launcher already fetches
 the newest released helper at every start.

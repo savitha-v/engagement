@@ -57,9 +57,9 @@ function request(port, method, pathname, token, body) {
   });
 }
 
-async function startSender(folder) {
+async function startSender(folder, env) {
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js'), '--practice', '--no-open', '--port', '0', '--folder', folder], {
-    env: Object.assign({}, process.env, { EVITE_SENDER_SPEED: '400' }),
+    env: Object.assign({}, process.env, { EVITE_SENDER_SPEED: '400' }, env || {}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
@@ -125,7 +125,7 @@ test('the whole round: the evite, the replies, and each kind of reminder', async
     assert.equal(s.send.id, 'rsvp-1');
     assert.equal(s.send.picture, true);
     assert.deepEqual(s.people, []);
-    assert.match(s.run.whyNot, /Choose the replies file first/);
+    assert.match(s.run.whyNot, /Connect your RSVP sheet in step 3 first/);
     assert.equal(s.run.whyNotTest, '');
     assert.match(s.message.preview, /^Dear Asha,\n\nWe hope you received our invitation/, 'with nobody to show yet, a made-up guest is shown');
 
@@ -298,6 +298,197 @@ test('a folder from before there were reminders opens as it was', async () => {
     assert.deepEqual(s.sends.slice(1).map((x) => x.planned), ['March 14, 2027', 'March 21, 2027', 'March 26, 2027', 'March 28, 2027', 'April 4, 2027', 'April 9, 2027']);
     assert.equal(s.dates.eventDay, 'Sunday, April 11, 2027');
     assert.equal(s.dates.rsvpLastDay, 'March 28, 2027');
+  } finally {
+    await sender.stop();
+  }
+});
+
+/*
+ * The RSVP sheet, connected. Practice mode has a stand-in sheet on this computer, whose
+ * made-up replies are the rows of practice-replies.csv in the folder. Nothing here talks to Google.
+ */
+const reply = (when, name, phone, yes, adults, children) =>
+  `${when},${name},${phone},${yes ? 'Joyfully accepts' : 'Regretfully declines'},${yes ? adults : ''},${yes ? children : ''},,\n`;
+const ASHA = reply('3/1/2027 10:00:00', 'Asha Rao', '256-555-0101', true, 2, 1);
+const BALA = reply('3/2/2027 9:30:00', 'Bala Iyer', '2565550102', false);
+const CHITRA = reply('3/3/2027 8:00:00', 'Chitra Nair', '9876543210', true, 1, 0);
+const HARI = reply('3/4/2027 8:00:00', 'Hari Das', '256-555-0107', true, 2, 0);
+
+test('the RSVP sheet, connected: the sender gets the replies by itself, and never sends from old ones without saying so', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'evite-sender-'));
+  fs.writeFileSync(path.join(folder, 'reminder-dates.txt'), datesFile());
+  const sheetFile = path.join(folder, 'practice-replies.csv');
+  const sheetHas = (...rows) => fs.writeFileSync(sheetFile, TITLES + '\n' + rows.join(''));
+  let sender = await startSender(folder);
+  try {
+    let { api, until, rested } = sender;
+    let s = await until((x) => x.whatsapp.status === 'ready' && x.replies.sheet.practiceLink, 'WhatsApp and the practice sheet');
+    const link = s.replies.sheet.practiceLink;
+    assert.match(link, /^http:\/\/127\.0\.0\.1:\d+\/macros\/s\/[\w-]+\/exec$/);
+    assert.deepEqual([s.replies.sheet.connected, s.replies.loaded, s.replies.from], [false, false, '']);
+
+    s = await api('list', { text: LIST });
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'evite' });
+    s = await until((x) => x.run.phase === 'idle', 'the evite batch');
+    assert.match(s.run.notice.text, /7 sent, 1 not on WhatsApp/);
+    s = await api('choose-send', { id: 'rsvp-2' }); // planned for today
+    assert.match(s.run.whyNot, /Connect your RSVP sheet in step 3 first/);
+
+    // ---- connecting: a practice run never reaches a real sheet, and a wrong link changes nothing
+    await assert.rejects(() => api('sheet-connect', { link: 'https://script.google.com/macros/s/AKfycbx_made-up_0123456789abcdefghijklmnop/exec' }), /Practice mode uses the practice sheet only/);
+    s = await api('state');
+    assert.deepEqual([s.replies.sheet.connected, /practice sheet only/.test(s.replies.sheet.connectError)], [false, true]);
+    assert.equal(fs.existsSync(path.join(folder, 'rsvp-sheet-link.json')), false);
+
+    sheetHas(ASHA, BALA);
+    s = await api('sheet-connect', { link });
+    assert.deepEqual([s.replies.sheet.connected, s.replies.sheet.has, s.replies.sheet.error, s.replies.sheet.connectError, s.replies.from, s.replies.loaded], [true, true, '', '', 'sheet', true]);
+    assert.equal(s.replies.sheet.age, 'less than a minute');
+    assert.deepEqual(s.replies.counts, { rows: 2, yes: 1, no: 1, unclear: 0, onList: 2, repeated: 0 });
+    assert.equal(s.run.whyNot, '');
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon', 'Esha Pillai', 'Farid Khan', 'Hari Das']);
+    assert.equal(s.send.leftOut, '1 said yes, 1 declined, 1 is not on WhatsApp');
+    // What is kept: the link and this computer's key, and nothing about any guest. The page is told neither.
+    const kept = JSON.parse(fs.readFileSync(path.join(folder, 'rsvp-sheet-link.json'), 'utf8'));
+    assert.deepEqual(Object.keys(kept).sort(), ['key', 'url']);
+    assert.equal(kept.url, link);
+    assert.match(kept.key, /^[0-9a-f]{64}$/);
+    assert.doesNotMatch(JSON.stringify(s), new RegExp(kept.key), 'the key never goes to the page');
+    assert.equal(JSON.stringify(s.replies).split(link).length - 1, 1, 'the page gets the practice link once, for its button, and no other link');
+    assert.deepEqual(['replies.csv', 'replies.xlsx', 'replies-info.json'].filter((f) => fs.existsSync(path.join(folder, f))), [], 'the replies are not saved in any file');
+
+    // ---- while the sheet answers, a downloaded copy is not taken
+    await assert.rejects(() => api('replies', { text: REPLIES }), /connected to your RSVP sheet and gets the replies by itself/);
+
+    // ---- a guest replies after the batch was shown: the sender finds out right before sending
+    const shown = s.run.nextBatch.map((p) => p.phone);
+    assert.equal(shown.length, 5);
+    sheetHas(ASHA, BALA, CHITRA);
+    await rested();
+    await assert.rejects(() => api('send', { phones: shown, send: 'rsvp-1' }), /What is being sent was changed/);
+    await assert.rejects(() => api('send', { phones: shown, send: 'rsvp-2' }), /list changed since this batch was shown/);
+    s = await api('state');
+    assert.equal(s.run.phase, 'idle');
+    assert.equal(s.run.preparing, false);
+    assert.deepEqual(names(s), ['Dev Menon', 'Esha Pillai', 'Farid Khan', 'Hari Das'], 'Chitra has replied, so she is off the batch');
+    assert.equal(s.replies.counts.yes, 2);
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'rsvp-2' });
+    s = await until((x) => x.run.phase === 'idle', 'the reminder');
+    assert.match(s.run.notice.text, /4 sent\. Everyone this reminder goes to now has a result/);
+    assert.doesNotMatch(fs.readFileSync(path.join(folder, 'send-log.csv'), 'utf8'), /Chitra Nair,[^\n]*reminder/, 'the guest who had just replied got no reminder');
+
+    // ---- the sheet cannot be read: nothing goes out from the older replies, and the page says why
+    s = await api('choose-send', { id: 'rsvp-3' });
+    assert.deepEqual(names(s), ['Dev Menon', 'Esha Pillai', 'Farid Khan', 'Hari Das']);
+    const third = s.run.nextBatch.map((p) => p.phone);
+    fs.writeFileSync(sheetFile, (TITLES + '\n' + ASHA + BALA + CHITRA).replace('Mobile phone', 'Cell'));
+    await rested();
+    await assert.rejects(() => api('send', { phones: third, early: s.send.plannedDay, send: 'rsvp-3' }), /could not get the latest RSVPs from your sheet, and no reminder goes out from older replies\. Your RSVP script could not read the responses sheet/);
+    s = await api('state');
+    assert.equal(s.run.phase, 'idle');
+    assert.deepEqual([sendOf(s, 'rsvp-3').sent, sendOf(s, 'rsvp-3').waiting], [0, 4], 'nobody was sent the reminder');
+    assert.deepEqual([s.replies.sheet.connected, s.replies.sheet.code, s.replies.from, s.replies.loaded], [true, 'sheet', 'sheet', true], 'the older replies are still shown');
+    assert.match(s.replies.sheet.error, /Mobile phone/);
+    assert.match(s.run.whyNot, /could not get the latest RSVPs/);
+    assert.equal(s.run.whyNotTest, '', 'a test needs no replies');
+    await assert.rejects(() => api('sheet-refresh', {}), /could not read the responses sheet/);
+
+    // ---- her way around it: a copy she downloads and chooses after the trouble began
+    s = await api('replies', { text: REPLIES + '3/6/2027 8:00:00,Dev Menon,2565550104,Joyfully accepts,2,0,,\n', modified: Date.now() });
+    assert.deepEqual([s.replies.from, s.replies.sheet.connected, s.replies.sheet.code], ['file', true, 'sheet']);
+    assert.equal(s.run.whyNot, '');
+    assert.deepEqual(names(s), ['Esha Pillai', 'Farid Khan', 'Hari Das'], 'by the downloaded copy, Dev has said yes');
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), early: s.send.plannedDay, send: 'rsvp-3' });
+    s = await until((x) => x.run.phase === 'idle', 'the reminder sent from the downloaded copy');
+    assert.match(s.run.notice.text, /3 sent/);
+    // A downloaded copy from before the trouble began would not have counted.
+    const before = new Date(Date.now() - 3600 * 1000);
+    fs.utimesSync(path.join(folder, 'replies.csv'), before, before);
+    s = await until((x) => x.replies.from !== 'file', 'the older download to be set aside');
+    assert.equal(s.replies.from, 'sheet');
+    assert.match(s.run.whyNot, /could not get the latest RSVPs/);
+
+    // ---- the sheet answers again, and the sender goes back to it
+    sheetHas(ASHA, BALA, CHITRA);
+    s = await api('sheet-refresh', {});
+    assert.deepEqual([s.replies.from, s.replies.sheet.error, s.replies.sheet.code, s.replies.counts.yes], ['sheet', '', '', 2]);
+    assert.equal(s.run.whyNot, '');
+
+    // ---- keep going: the replies are fetched again before every batch that starts by itself
+    await api('settings', { batchSize: 2 });
+    s = await api('choose-send', { id: 'rsvp-1' });
+    assert.deepEqual(names(s), ['Dev Menon', 'Esha Pillai', 'Farid Khan', 'Hari Das']);
+    await api('keep-going', { on: true });
+    await rested();
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), early: s.send.plannedDay, send: 'rsvp-1' });
+    sheetHas(ASHA, BALA, CHITRA, HARI); // Hari replies while the first batch is going out
+    s = await until((x) => x.run.phase === 'idle', 'both batches');
+    assert.match(s.run.notice.text, /3 sent\. Everyone this reminder goes to now has a result/);
+    const log = fs.readFileSync(path.join(folder, 'send-log.csv'), 'utf8');
+    assert.equal((log.match(/,RSVP reminder 1,Sent,/g) || []).length, 3);
+    assert.doesNotMatch(log, /Hari Das,[^\n]*RSVP reminder 1/, 'Hari replied before his batch, so he was not reminded');
+
+    // ---- and if the sheet cannot be read by then, the next batch does not start
+    s = await api('choose-send', { id: 'yes-1' });
+    assert.deepEqual(names(s), ['Asha Rao', 'Chitra Nair', 'Hari Das']);
+    await rested();
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), early: s.send.plannedDay, send: 'yes-1' });
+    fs.rmSync(sheetFile);
+    s = await until((x) => x.run.phase === 'idle', 'the run to stop');
+    assert.equal(s.run.notice.kind, 'stopped');
+    assert.match(s.run.notice.text, /could not get the latest RSVPs from your sheet.* 2 sent\./);
+    assert.deepEqual([sendOf(s, 'yes-1').sent, sendOf(s, 'yes-1').waiting], [2, 1]);
+    await api('keep-going', { on: false });
+
+    // ---- the connection is remembered: the next time the sender opens, it gets the replies by itself
+    await sender.stop();
+    sheetHas(ASHA, BALA, CHITRA, HARI);
+    sender = await startSender(folder);
+    ({ api, until, rested } = sender);
+    s = await until((x) => x.replies.sheet.connected && x.replies.from === 'sheet', 'the replies, fetched at the start');
+    assert.equal(s.replies.counts.yes, 3);
+    assert.notEqual(s.replies.sheet.practiceLink, link, 'the stand-in has a new address each time, and the sender follows it');
+
+    // ---- disconnecting keeps the key, so that connecting again needs nothing else
+    s = await api('sheet-disconnect', {});
+    assert.deepEqual([s.replies.sheet.connected, s.replies.sheet.has, s.replies.sheet.error], [false, false, '']);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'rsvp-sheet-link.json'), 'utf8')), { url: '', key: kept.key });
+    s = await api('sheet-connect', { link: s.replies.sheet.practiceLink });
+    assert.deepEqual([s.replies.sheet.connected, s.replies.from, s.replies.counts.yes], [true, 'sheet', 3]);
+    // Another copy of the sender, with another key, is turned away until the connection is cut in the script.
+    fs.writeFileSync(path.join(folder, 'rsvp-sheet-link.json'), JSON.stringify({ url: '', key: 'f'.repeat(64) }));
+    await sender.stop();
+    sender = await startSender(folder);
+    ({ api, until, rested } = sender);
+    s = await until((x) => x.replies.sheet.practiceLink, 'the practice sheet');
+    await assert.rejects(() => api('sheet-connect', { link: s.replies.sheet.practiceLink }), /already connected to another copy of the sender.*disconnectSender/);
+    s = await api('state');
+    assert.deepEqual([s.replies.sheet.connected, /disconnectSender/.test(s.replies.sheet.connectError)], [false, true]);
+  } finally {
+    await sender.stop();
+  }
+});
+
+test('while its page is open, the sender looks at the sheet again by itself', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'evite-sender-'));
+  const sheetFile = path.join(folder, 'practice-replies.csv');
+  const sender = await startSender(folder, { EVITE_SENDER_SHEET_EVERY_MS: '150' });
+  try {
+    const { api, until } = sender;
+    let s = await until((x) => x.replies.sheet.practiceLink, 'the practice sheet');
+    await api('list', { text: LIST });
+    s = await api('sheet-connect', { link: s.replies.sheet.practiceLink });
+    assert.deepEqual([s.replies.loaded, s.replies.counts.rows], [true, 0], 'a sheet with no RSVPs yet is fine');
+    fs.writeFileSync(sheetFile, TITLES + '\n' + ASHA + BALA);
+    s = await until((x) => x.replies.counts && x.replies.counts.rows === 2, 'the new replies to show by themselves');
+    assert.deepEqual([s.replies.counts.yes, s.replies.counts.no], [1, 1]);
+    // A sheet that stops answering is noticed the same way, and so is its return.
+    fs.rmSync(sheetFile);
+    s = await until((x) => x.replies.sheet.error, 'the trouble to show');
+    assert.equal(s.replies.sheet.code, 'sheet');
+    fs.writeFileSync(sheetFile, TITLES + '\n' + ASHA + BALA + CHITRA);
+    s = await until((x) => !x.replies.sheet.error && x.replies.counts.rows === 3, 'the sheet to be back');
+    assert.equal(s.replies.from, 'sheet');
   } finally {
     await sender.stop();
   }
