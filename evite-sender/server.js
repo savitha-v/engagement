@@ -94,6 +94,8 @@ let preparing = false; // true while the replies are fetched right before a batc
 let practiceSheet = null; // practice mode only: the stand-in for the RSVP sheet
 let dateInfo = { stamp: '', days: {}, problems: [] };
 let links = store.loadLinks(); // replies she matched to a guest by hand
+let pairs = store.loadPairs(); // guests she said RSVP together: an RSVP from one of them counts for the other
+let everyone = { of: null, value: [] }; // the list in name order, for the page's menus
 let matched = { key: '', value: null };
 let port = WANTED_PORT;
 
@@ -202,7 +204,7 @@ function getMatch() {
   const current = inUse();
   if (!current) return null;
   const key = list.stamp + '|' + current.stamp;
-  if (matched.key !== key) matched = { key, value: matchReplies(list.parsed.contacts, current.parsed, links) };
+  if (matched.key !== key) matched = { key, value: matchReplies(list.parsed.contacts, current.parsed, links, pairs) };
   return matched.value;
 }
 
@@ -405,6 +407,20 @@ function sendsView(context, today) {
   });
 }
 
+/** For two guests who RSVP together: where their RSVP stands, in words. '' while there are no replies to go by. */
+function togetherWords(A, B, match) {
+  if (!match) return '';
+  const a = match.byPhone.get(A.phone);
+  const b = match.byPhone.get(B.phone);
+  if (!a && !b) return 'No RSVP from either yet';
+  const ownA = !!a && a.by !== 'together';
+  const ownB = !!b && b.by !== 'together';
+  if (ownA && ownB) return 'Each sent an RSVP, so each goes by their own';
+  const shared = ownA ? a : ownB ? b : a || b;
+  const sender = ownA ? A.name : ownB ? B.name : shared.whose && shared.whose.name;
+  return `${sender || 'One of their party'} sent it: ${replyWords(Object.assign({}, shared, { by: '' }))}`;
+}
+
 function repliesView() {
   const current = inUse();
   const match = getMatch();
@@ -434,7 +450,34 @@ function repliesView() {
     linked: [],
     noReply: [],
     problems: [],
+    everyone: [], // the whole list, for choosing two guests who RSVP together
+    together: [], // the guests she said RSVP together
   };
+  const contacts = list.parsed.contacts;
+  if (contacts.length > 1) {
+    if (everyone.of !== contacts) {
+      // Sorted once each time the list is read, not every time the page asks how things stand.
+      everyone = {
+        of: contacts,
+        value: contacts
+          .slice(0, 3000)
+          .map((c) => ({ phone: c.phone, label: `${c.name || '(no name)'}, ${c.display}` }))
+          .sort((x, y) => x.label.localeCompare(y.label)),
+      };
+    }
+    out.everyone = everyone.value;
+    const onList = new Map(contacts.map((c) => [c.phone, c]));
+    for (const [a, b] of pairs) {
+      const A = onList.get(a);
+      const B = onList.get(b);
+      if (!A || !B) continue; // kept in her folder, and shown again when both are on the list
+      out.together.push({
+        a: { phone: A.phone, name: A.name, display: A.display },
+        b: { phone: B.phone, name: B.name, display: B.display },
+        words: togetherWords(A, B, match),
+      });
+    }
+  }
   if (replies.source) {
     const age = Date.now() - replies.source.savedAt;
     out.stale = age > REPLIES_MAX_AGE_MS;
@@ -443,13 +486,15 @@ function repliesView() {
     if (before > REPLIES_MAX_AGE_MS) out.oldWhenChosen = ageWords(before);
   }
   if (!match) return out;
-  const latest = [...match.byPhone.values()].concat(match.unmatched);
+  // The count is of RSVPs. A guest who goes by another guest's RSVP adds nothing to it.
+  const own = [...match.byPhone.values()].filter((m) => m.by !== 'together');
+  const latest = own.concat(match.unmatched);
   out.counts = {
     rows: current.parsed.total,
     yes: latest.filter((r) => r.answer === 'yes').length,
     no: latest.filter((r) => r.answer === 'no').length,
     unclear: latest.filter((r) => r.answer === 'unclear').length,
-    onList: match.byPhone.size,
+    onList: own.length,
     repeated: match.repeated,
   };
   out.unmatched = match.unmatched
@@ -458,11 +503,11 @@ function repliesView() {
   for (const c of list.parsed.contacts) {
     const m = match.byPhone.get(c.phone);
     // Replies that came from another phone: matched by name, or by her.
-    if (m && m.by !== 'phone') {
+    if (m && (m.by === 'hand' || m.by === 'name')) {
       out.linked.push({ key: m.key, by: m.by, name: c.name, display: c.display, replyName: m.replyName, replyDisplay: formatPhone(m.replyPhone), reply: replyWords(m) });
     }
     // The guests a reply from another phone could belong to.
-    if (!m && out.unmatched.length && out.noReply.length < 1000) out.noReply.push({ phone: c.phone, name: c.name, display: c.display });
+    if ((!m || m.by === 'together') && out.unmatched.length && out.noReply.length < 1000) out.noReply.push({ phone: c.phone, name: c.name, display: c.display });
   }
   out.problems = current.parsed.problems.slice(0, 100);
   return out;
@@ -718,7 +763,9 @@ async function act(name, body) {
       const person = list.parsed.contacts.find((c) => c.phone === phone);
       if (!match || !match.unmatched.some((r) => r.key === key)) throw userError('That reply is no longer waiting to be matched.');
       if (!person) throw userError('That person is not on the list.');
-      if (match.byPhone.has(phone)) throw userError(`${person.name || 'That person'} already has a reply.`);
+      const has = match.byPhone.get(phone);
+      // A guest who only goes by another guest's RSVP can still be given a reply of their own.
+      if (has && has.by !== 'together') throw userError(`${person.name || 'That person'} already has a reply.`);
       links = Object.assign({}, links, { [key]: phone });
       store.saveLinks(links);
       matched = { key: '', value: null };
@@ -731,6 +778,36 @@ async function act(name, body) {
       links = Object.assign({}, links);
       delete links[key];
       store.saveLinks(links);
+      matched = { key: '', value: null };
+      return {};
+    }
+    case 'pair-add': {
+      // Two guests on her list who RSVP together (a couple she listed separately): an RSVP from one counts for both.
+      if (working()) throw userError('Wait until the sender has stopped.');
+      const a = String(body.a || '');
+      const b = String(body.b || '');
+      const A = list.parsed.contacts.find((c) => c.phone === a);
+      const B = list.parsed.contacts.find((c) => c.phone === b);
+      if (!A || !B) throw userError('Choose two guests from your list.');
+      if (a === b) throw userError('Choose two different guests.');
+      if (pairs.some((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a))) {
+        throw userError(`${A.name || 'That guest'} and ${B.name || 'the other guest'} are already marked as RSVPing together.`);
+      }
+      if (pairs.length >= 2000) throw userError('There is no room for more pairs.');
+      const next = pairs.concat([[a, b]]);
+      store.savePairs(next);
+      pairs = next;
+      matched = { key: '', value: null };
+      return {};
+    }
+    case 'pair-remove': {
+      if (working()) throw userError('Wait until the sender has stopped.');
+      const a = String(body.a || '');
+      const b = String(body.b || '');
+      const next = pairs.filter((p) => !((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)));
+      if (next.length === pairs.length) throw userError('Those two are not marked as RSVPing together.');
+      store.savePairs(next);
+      pairs = next;
       matched = { key: '', value: null };
       return {};
     }

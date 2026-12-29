@@ -173,15 +173,44 @@ function later(a, b) {
 }
 
 /**
+ * The guests she said RSVP together, as groups of people on the list. A pair is left alone
+ * while one of the two is not on the list. Pairs that share a guest make one larger group.
+ */
+function togetherGroups(list, pairs) {
+  const onList = new Map(list.map((c) => [c.phone, c]));
+  const parent = new Map();
+  const find = (x) => {
+    while (parent.get(x) !== x) x = parent.get(x);
+    return x;
+  };
+  for (const pair of Array.isArray(pairs) ? pairs : []) {
+    const a = Array.isArray(pair) ? pair[0] : '';
+    const b = Array.isArray(pair) ? pair[1] : '';
+    if (a === b || !onList.has(a) || !onList.has(b)) continue;
+    for (const x of [a, b]) if (!parent.has(x)) parent.set(x, x);
+    parent.set(find(a), find(b));
+  }
+  const groups = new Map();
+  for (const x of parent.keys()) {
+    const root = find(x);
+    groups.set(root, (groups.get(root) || []).concat(onList.get(x)));
+  }
+  return [...groups.values()];
+}
+
+/**
  * Matches the replies to the people on the list.
  * links are the matches she made by hand: { reply key (the last ten digits of the number on the RSVP): contact phone }.
+ * pairs are the guests she said RSVP together (a couple listed as two guests): [[contact phone, contact phone], ...].
+ * An RSVP from one of them counts for the others who have sent none of their own.
  * Returns {
- *   byPhone: Map(contact phone -> { answer, adults, children, replyName, replyPhone, key, by: 'phone' | 'hand' | 'name', line }),
+ *   byPhone: Map(contact phone -> { answer, adults, children, replyName, replyPhone, key, line, at,
+ *     by: 'phone' | 'hand' | 'name' | 'together', and for 'together', whose: { phone, name } of the guest whose RSVP it is }),
  *   unmatched: [reply]   the latest reply from each number that belongs to nobody on the list,
  *   repeated: how many numbers sent more than one reply (the latest one is used),
  * }
  */
-function matchReplies(contacts, parsed, links) {
+function matchReplies(contacts, parsed, links, pairs) {
   const latest = new Map();
   const seenKeys = new Map();
   for (const r of (parsed && parsed.replies) || []) {
@@ -202,6 +231,7 @@ function matchReplies(contacts, parsed, links) {
       key: r.key,
       by,
       line: r.line,
+      at: r.at,
     });
     used.add(r.key);
   };
@@ -236,15 +266,32 @@ function matchReplies(contacts, parsed, links) {
     if (replies.length === 1 && people.length === 1 && !byPhone.has(people[0].phone)) give(people[0], replies[0], 'name');
   }
 
+  // Guests who RSVP together: the latest RSVP that any of them sent counts for those who sent none.
+  // A guest's own RSVP is never replaced.
+  for (const members of togetherGroups(list, pairs)) {
+    let best = null;
+    for (const c of members) {
+      const m = byPhone.get(c.phone);
+      if (m && (!best || later(m, best.reply) === m)) best = { reply: m, guest: c };
+    }
+    if (!best) continue;
+    for (const c of members) {
+      if (byPhone.has(c.phone)) continue;
+      byPhone.set(c.phone, Object.assign({}, best.reply, { by: 'together', whose: { phone: best.guest.phone, name: best.guest.name || '' } }));
+    }
+  }
+
   const unmatched = [...latest.values()].filter((r) => !used.has(r.key)).sort((a, b) => a.line - b.line);
   return { byPhone, unmatched, repeated };
 }
 
 function replyWords(match) {
   if (!match) return 'No reply yet';
-  if (match.answer === 'yes') return `Yes, ${countWords(match.adults, match.children)}`;
-  if (match.answer === 'no') return 'Declined';
-  return 'Replied, but the answer is not clear';
+  // For a guest who sent no RSVP of their own: whose RSVP counts for them.
+  const whose = match.by === 'together' && match.whose ? ` (${match.whose.name ? match.whose.name + "'s RSVP" : 'the RSVP they share'})` : '';
+  if (match.answer === 'yes') return `Yes, ${countWords(match.adults, match.children)}${whose}`;
+  if (match.answer === 'no') return `Declined${whose}`;
+  return `Replied, but the answer is not clear${whose}`;
 }
 
 module.exports = {

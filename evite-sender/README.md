@@ -93,6 +93,12 @@ A reply belongs to a guest when the phone numbers match. A reply from another
 phone is matched by name when exactly one guest has that name; any other is
 listed on the page, where you can say whose it is.
 
+When one RSVP is for two guests on the list (a couple listed as two guests),
+the page's "Two guests who RSVP together" box takes the two of them. An RSVP
+from either one then counts for both: neither gets another reminder to RSVP,
+and after a yes both get the reminders for guests who said yes. A guest who
+sends an RSVP of their own goes by their own.
+
 **The dates** are in `reminder-dates.txt` in the sender's folder, as lines such
 as `YES_REMINDER_1 = March 28, 2027`. The page's "Change the dates" button
 opens it. Change a date, save the file, and the page follows. A date that
@@ -120,6 +126,7 @@ that with the checkbox under the message.
 | `replies.xlsx` or `replies.csv` | A downloaded copy of the RSVP replies, for when the sheet cannot be reached. |
 | `replies-info.json` | How old that copy was when you chose it. |
 | `reply-links.json` | Replies from another phone that you matched to a guest. |
+| `rsvp-together.json` | The guests you said RSVP together. |
 | `reminder-dates.txt` | The engagement day, the last day to RSVP, and the day of each reminder. |
 | `message.txt` | The message that goes with the evite. |
 | `message-yes-1.txt` and so on | A reminder's message, once you have changed it. |

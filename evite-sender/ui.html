@@ -149,6 +149,17 @@
       <span class="hint">Practice mode has its own sheet of made-up replies: the file <code>practice-replies.csv</code> in the practice folder. Add or change rows there to see how the reminders follow. It never touches your real RSVP sheet.</span>
     </div>
     <div id="repliesMore"></div>
+    <details id="togetherBox" hidden>
+      <summary id="togetherTitle">Two guests who RSVP together</summary>
+      <p class="hint">For a couple you listed as two guests, when one RSVP is for both of them. Choose the two here. An RSVP from either one then counts for both: neither gets another reminder to RSVP, and after a yes both get the reminders for guests who said yes. If each of them sends an RSVP, each goes by their own.</p>
+      <div class="row">
+        <select id="togetherA" aria-label="The first guest"></select>
+        <span>and</span>
+        <select id="togetherB" aria-label="The second guest"></select>
+        <button data-act="pair-add" id="togetherButton">They RSVP together</button>
+      </div>
+      <div id="together"></div>
+    </details>
     <details id="fileBox" hidden>
       <summary>Use a downloaded copy of the sheet instead</summary>
       <div class="row">
@@ -241,6 +252,15 @@
       .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=$|[\s.,;:!?)])/gm, '$1<i>$2</i>');
   }
   function setHtml(id, html) { var el = $(id); if (el.__html !== html) { el.innerHTML = html; el.__html = html; } }
+  // A menu of guests. It is refilled only when the guests change, and what she has chosen stays chosen.
+  function fillGuests(id, first, guests) {
+    var el = $(id), html = '<option value="">' + esc(first) + '</option>' + guests.map(function (g) { return '<option value="' + g.phone + '">' + esc(g.label) + '</option>'; }).join('');
+    if (el.__html === html) return;
+    var was = el.value;
+    el.innerHTML = html; el.__html = html;
+    el.value = was;
+    if (el.value !== was) el.value = '';
+  }
   function people(n) { return n === 1 ? '1 person' : n + ' people'; }
   function days(n) { return n === 1 ? '1 day' : n + ' days'; }
   function isEvite() { return S.send.group === 'evite'; }
@@ -477,6 +497,20 @@
       }
     }
     setHtml('repliesMore', more);
+
+    // Two guests who RSVP together (a couple listed as two guests).
+    var T = R.together || [], all = R.everyone || [], free = S.run.phase === 'idle' && !S.run.preparing;
+    $('togetherBox').hidden = all.length < 2;
+    fillGuests('togetherA', 'Choose a guest', all);
+    fillGuests('togetherB', 'Choose the other guest', all);
+    $('togetherButton').disabled = !free;
+    var title = 'Two guests who RSVP together' + (T.length ? ' (' + (T.length === 1 ? '1 pair' : T.length + ' pairs') + ')' : '');
+    if ($('togetherTitle').textContent !== title) $('togetherTitle').textContent = title;
+    var guest = function (g) { return esc(g.name || '(no name)') + ' <span class="hint" style="white-space:nowrap">' + esc(g.display) + '</span>'; };
+    setHtml('together', !T.length ? '' : '<table><tr><th>These two RSVP together</th><th>Their RSVP</th><th></th></tr>' + T.map(function (p) {
+      return '<tr><td>' + guest(p.a) + '<br>' + guest(p.b) + '</td><td>' + esc(p.words) + '</td><td class="acts">' +
+        '<button class="small" data-act="pair-remove" data-a="' + p.a.phone + '" data-b="' + p.b.phone + '"' + (free ? '' : ' disabled') + '>Undo</button></td></tr>';
+    }).join('') + '</table>');
   }
 
   function renderDates() {
@@ -703,6 +737,12 @@
     else if (a === 'sheet-disconnect') { if (b.getAttribute('data-sure')) act('sheet-disconnect', {}, 'Disconnected from your RSVP sheet.'); else { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to disconnect'; } }
     else if (a === 'open-dates') act('open', { what: 'dates' });
     else if (a === 'unlink-reply') act('unlink-reply', { key: b.getAttribute('data-key') }).catch(function () {});
+    else if (a === 'pair-add') {
+      var first = $('togetherA').value, second = $('togetherB').value;
+      if (!first || !second) return toast('Choose both guests first.', true);
+      act('pair-add', { a: first, b: second }, 'Saved. An RSVP from either of them now counts for both.').then(function () { $('togetherA').value = ''; $('togetherB').value = ''; }, function () {});
+    }
+    else if (a === 'pair-remove') act('pair-remove', { a: b.getAttribute('data-a'), b: b.getAttribute('data-b') }, 'Undone. Each of them goes by their own RSVP again.').catch(function () {});
     else if (a === 'choose-send') {
       var id = b.getAttribute('data-id');
       // What was typed is saved first, so it stays with the message it was typed for.

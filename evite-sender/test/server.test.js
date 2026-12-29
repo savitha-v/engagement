@@ -493,3 +493,121 @@ test('while its page is open, the sender looks at the sheet again by itself', as
     await sender.stop();
   }
 });
+
+test('two guests who RSVP together: one RSVP counts for both, follows its changes, and is undone as easily', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'evite-sender-'));
+  fs.writeFileSync(path.join(folder, 'reminder-dates.txt'), datesFile());
+  const sheetFile = path.join(folder, 'practice-replies.csv');
+  const sheetHas = (...rows) => fs.writeFileSync(sheetFile, TITLES + '\n' + rows.join(''));
+  const kept = () => JSON.parse(fs.readFileSync(path.join(folder, 'rsvp-together.json'), 'utf8'));
+  const [asha, esha, farid, hari] = ['12565550101', '12565550105', '12565550106', '12565550107'];
+  const replyOf = (s, name) => s.people.find((p) => p.name === name).reply;
+  let sender = await startSender(folder);
+  try {
+    let { api, until, rested } = sender;
+    let s = await until((x) => x.whatsapp.status === 'ready' && x.replies.sheet.practiceLink, 'WhatsApp and the practice sheet');
+    const link = s.replies.sheet.practiceLink;
+    assert.deepEqual([s.replies.everyone, s.replies.together], [[], []], 'nothing to choose from before there is a list');
+
+    s = await api('list', { text: LIST });
+    assert.equal(s.replies.everyone.length, 8);
+    assert.deepEqual(s.replies.everyone.slice(0, 2), [
+      { phone: asha, label: 'Asha Rao, +1 (256) 555-0101' },
+      { phone: '12565550102', label: 'Bala Iyer, +1 (256) 555-0102' },
+    ]);
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'evite' });
+    s = await until((x) => x.run.phase === 'idle', 'the evite batch');
+    sheetHas(ASHA, BALA);
+    await api('sheet-connect', { link });
+    s = await api('choose-send', { id: 'rsvp-2' }); // planned for today
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon', 'Esha Pillai', 'Farid Khan', 'Hari Das']);
+
+    // ---- what is turned away, with nothing changed
+    await assert.rejects(() => api('pair-add', { a: esha, b: esha }), /Choose two different guests/);
+    await assert.rejects(() => api('pair-add', { a: esha, b: '19999999999' }), /Choose two guests from your list/);
+    await assert.rejects(() => api('pair-add', { a: '', b: asha }), /Choose two guests from your list/);
+    await assert.rejects(() => api('pair-remove', { a: esha, b: asha }), /not marked as RSVPing together/);
+    assert.equal(fs.existsSync(path.join(folder, 'rsvp-together.json')), false);
+
+    // ---- Esha and Asha RSVP together, and Asha said yes for 2 adults and 1 child
+    s = await api('pair-add', { a: esha, b: asha });
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon', 'Farid Khan', 'Hari Das'], 'no more reminder to RSVP for Esha');
+    assert.equal(s.send.leftOut, '2 said yes, 1 declined, 1 is not on WhatsApp');
+    assert.deepEqual(s.replies.counts, { rows: 2, yes: 1, no: 1, unclear: 0, onList: 2, repeated: 0 }, 'the count of RSVPs is as it was');
+    assert.deepEqual(s.replies.together, [
+      {
+        a: { phone: esha, name: 'Esha Pillai', display: '+1 (256) 555-0105' },
+        b: { phone: asha, name: 'Asha Rao', display: '+1 (256) 555-0101' },
+        words: 'Asha Rao sent it: Yes, 2 adults and 1 child',
+      },
+    ]);
+    assert.deepEqual(kept(), [[esha, asha]]);
+    assert.deepEqual(s.replies.linked, [], 'she is not listed as a reply from another phone');
+    await assert.rejects(() => api('pair-add', { a: asha, b: esha }), /Esha Pillai are already marked as RSVPing together|Asha Rao and Esha Pillai are already marked/);
+
+    // After a yes, both get the reminders for guests who said yes, each with the party on the RSVP.
+    s = await api('choose-send', { id: 'yes-2' }); // planned for yesterday, so it can go today
+    assert.deepEqual(names(s), ['Asha Rao', 'Esha Pillai']);
+    assert.equal(replyOf(s, 'Asha Rao'), 'Yes, 2 adults and 1 child');
+    assert.equal(replyOf(s, 'Esha Pillai'), "Yes, 2 adults and 1 child (Asha Rao's RSVP)");
+    await rested();
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'yes-2' });
+    s = await until((x) => x.run.phase === 'idle', 'the reminder for guests who said yes');
+    assert.match(s.run.notice.text, /2 sent/);
+    assert.deepEqual(s.people.map((p) => [p.name, p.status]), [['Asha Rao', 'sent'], ['Esha Pillai', 'sent']]);
+
+    // ---- the RSVP changes: both follow
+    sheetHas(ASHA, BALA, reply('3/6/2027 9:00:00', 'Asha Rao', '256-555-0101', false));
+    s = await api('sheet-refresh', {});
+    s = await api('choose-send', { id: 'yes-3' });
+    assert.deepEqual(names(s), [], 'after the decline, neither gets a reminder');
+    assert.equal(s.replies.together[0].words, 'Asha Rao sent it: Declined');
+    s = await api('choose-send', { id: 'rsvp-2' });
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon', 'Farid Khan', 'Hari Das']);
+
+    // ---- Esha sends an RSVP of her own: she goes by her own
+    sheetHas(ASHA, BALA, reply('3/6/2027 9:00:00', 'Asha Rao', '256-555-0101', false), reply('3/7/2027 9:00:00', 'Esha Pillai', '256-555-0105', true, 1, 0));
+    s = await api('sheet-refresh', {});
+    s = await api('choose-send', { id: 'yes-3' });
+    assert.deepEqual(names(s), ['Esha Pillai']);
+    assert.equal(replyOf(s, 'Esha Pillai'), 'Yes, 1 adult');
+    assert.equal(s.replies.together[0].words, 'Each sent an RSVP, so each goes by their own');
+
+    // ---- two guests of whom neither has replied
+    s = await api('pair-add', { a: farid, b: hari });
+    assert.equal(s.replies.together[1].words, 'No RSVP from either yet');
+    s = await api('choose-send', { id: 'rsvp-2' });
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon', 'Farid Khan', 'Hari Das'], 'both still get the reminder to RSVP');
+    // A reply from a phone that is on nobody's line can still be given to a guest who goes by a shared RSVP.
+    sheetHas(ASHA, BALA, reply('3/8/2027 9:00:00', 'Hari Das', '256-555-0107', true, 2, 0), reply('3/9/2027 9:00:00', 'F. Khan', '256-555-0170', false));
+    s = await api('sheet-refresh', {});
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon'], 'Hari\'s yes counts for Farid, and Asha\'s for Esha again');
+    assert.deepEqual(s.replies.noReply.map((g) => g.name).includes('Farid Khan'), true, 'Farid can still be chosen for a reply of his own');
+    s = await api('link-reply', { key: '2565550170', phone: farid });
+    s = await api('choose-send', { id: 'yes-3' });
+    assert.deepEqual(names(s), ['Asha Rao', 'Esha Pillai', 'Hari Das'], 'Farid goes by the decline that is his own');
+    assert.equal(s.replies.together[1].words, 'Each sent an RSVP, so each goes by their own');
+    assert.deepEqual(s.replies.counts, { rows: 4, yes: 2, no: 2, unclear: 0, onList: 4, repeated: 0 });
+
+    // ---- it is remembered when the sender is started again, and undone in either order
+    await sender.stop();
+    sender = await startSender(folder);
+    ({ api, until, rested } = sender);
+    s = await until((x) => x.whatsapp.status === 'ready' && x.replies.sheet.connected && x.replies.loaded, 'the sender to be back');
+    assert.deepEqual(s.replies.together.map((p) => [p.a.name, p.b.name]), [['Esha Pillai', 'Asha Rao'], ['Farid Khan', 'Hari Das']]);
+    s = await api('pair-remove', { a: asha, b: esha });
+    assert.deepEqual(s.replies.together.map((p) => [p.a.name, p.b.name]), [['Farid Khan', 'Hari Das']]);
+    assert.deepEqual(kept(), [[farid, hari]]);
+    s = await api('choose-send', { id: 'rsvp-2' });
+    assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon', 'Esha Pillai'], 'Esha is back to having no reply');
+
+    // A pair stays in the folder while one of the two is not on the list, and returns with them.
+    s = await api('list', { text: 'Name,Phone\nFarid Khan,2565550106\nAsha Rao,(256) 555-0101\n' });
+    assert.deepEqual(s.replies.together, []);
+    assert.deepEqual(kept(), [[farid, hari]]);
+    s = await api('list', { text: LIST });
+    assert.deepEqual(s.replies.together.map((p) => [p.a.name, p.b.name]), [['Farid Khan', 'Hari Das']]);
+  } finally {
+    await sender.stop();
+  }
+});

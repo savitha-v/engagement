@@ -12,6 +12,7 @@
  *   replies-info.json    how old that file was when she chose it
  *   reminder-dates.txt   the dates: the engagement, the last day to RSVP, and each reminder
  *   reply-links.json     replies she matched to a guest by hand (a reply from another phone)
+ *   rsvp-together.json   guests she said RSVP together (a couple listed as two guests)
  *   message.txt          the message that goes with the evite
  *   message-yes-1.txt    the message of each reminder (yes-1 to yes-3, rsvp-1 to rsvp-3)
  *   send-log.csv         the log, rewritten after every result (open it in Excel or Numbers)
@@ -121,6 +122,7 @@ class Store {
       sheetLink: path.join(this.dir, 'rsvp-sheet-link.json'),
       dates: path.join(this.dir, 'reminder-dates.txt'),
       links: path.join(this.dir, 'reply-links.json'),
+      together: path.join(this.dir, 'rsvp-together.json'),
       trouble: path.join(this.dir, 'sender-trouble.txt'),
       message: path.join(this.dir, 'message.txt'),
       settings: path.join(this.dir, 'settings.json'),
@@ -290,6 +292,31 @@ class Store {
 
   saveLinks(links) {
     this._writeAtomic(this.files.links, JSON.stringify(links || {}, null, 2) + '\n');
+  }
+
+  /** The guests she said RSVP together: [[a guest's number on the list, another guest's number on the list], ...]. */
+  loadPairs() {
+    const out = [];
+    try {
+      const saved = JSON.parse(this._read(this.files.together) || '[]');
+      const seen = new Set();
+      for (const pair of Array.isArray(saved) ? saved : []) {
+        if (!Array.isArray(pair) || pair.length !== 2) continue;
+        const [a, b] = pair;
+        if (typeof a !== 'string' || typeof b !== 'string' || !/^\d{7,15}$/.test(a) || !/^\d{7,15}$/.test(b) || a === b) continue;
+        const key = [a, b].sort().join('+');
+        if (seen.has(key) || out.length >= 2000) continue;
+        seen.add(key);
+        out.push([a, b]);
+      }
+    } catch (e) {
+      // an unreadable file means no pairs: each guest then goes by their own RSVP only
+    }
+    return out;
+  }
+
+  savePairs(pairs) {
+    this._writeAtomic(this.files.together, JSON.stringify(pairs || [], null, 2) + '\n');
   }
 
   /** reminder-dates.txt, made with the starting dates if it is not there yet. */

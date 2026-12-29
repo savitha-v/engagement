@@ -191,6 +191,75 @@ test('a reply from another phone can be matched by hand, and a link that no long
   assert.equal(m.byPhone.has('12565550104'), false);
 });
 
+test('two guests who RSVP together go by one RSVP, and a guest\'s own RSVP is never replaced', () => {
+  const people = contacts();
+  const [asha, bala, chitra, dev, esha, farid] = ['12565550101', '12565550102', '919876543210', '12565550104', '12565550105', '12565550106'];
+  const plain = matchReplies(people, replies());
+  // Esha sent nothing. Asha said yes for 2 adults and 1 child, and the two RSVP together.
+  for (const pairs of [[[esha, asha]], [[asha, esha]]]) {
+    const m = matchReplies(people, replies(), {}, pairs);
+    const e = m.byPhone.get(esha);
+    assert.deepEqual([e.by, e.answer, e.adults, e.children], ['together', 'yes', 2, 1]);
+    assert.deepEqual(e.whose, { phone: asha, name: 'Asha Rao' });
+    assert.equal(replyWords(e), "Yes, 2 adults and 1 child (Asha Rao's RSVP)");
+    assert.equal(m.byPhone.get(asha).by, 'phone', 'the guest who sent it is as before');
+    assert.equal(replyWords(m.byPhone.get(asha)), 'Yes, 2 adults and 1 child');
+    assert.deepEqual(m.unmatched, plain.unmatched, 'replies from numbers that are on nobody\'s line are as before');
+    assert.equal(m.byPhone.size, plain.byPhone.size + 1);
+  }
+  // Neither has replied: neither has a reply.
+  let m = matchReplies(people, replies(), {}, [[esha, farid]]);
+  assert.equal(m.byPhone.has(esha), false);
+  assert.equal(m.byPhone.has(farid), false);
+  // Each sent an RSVP: each goes by their own.
+  m = matchReplies(people, replies(), {}, [[asha, bala]]);
+  assert.deepEqual([m.byPhone.get(asha).answer, m.byPhone.get(asha).by], ['yes', 'phone']);
+  assert.deepEqual([m.byPhone.get(bala).answer, m.byPhone.get(bala).by], ['no', 'phone']);
+  // A decline counts for both in the same way.
+  m = matchReplies(people, replies(), {}, [[farid, bala]]);
+  assert.equal(m.byPhone.get(farid).answer, 'no');
+  assert.equal(replyWords(m.byPhone.get(farid)), "Declined (Bala Iyer's RSVP)");
+  // Three guests: the latest RSVP that any of them sent counts for the one who sent none.
+  m = matchReplies(people, replies(), {}, [[esha, asha], [esha, chitra]]);
+  assert.deepEqual([m.byPhone.get(esha).adults, m.byPhone.get(esha).children, m.byPhone.get(esha).whose.name], [1, 0, 'Chitra Nair']);
+  assert.equal(m.byPhone.get(asha).adults, 2, 'and the others keep their own');
+  m = matchReplies(people, replies(), {}, [[asha, chitra], [chitra, esha]]);
+  assert.equal(m.byPhone.get(esha).whose.name, 'Chitra Nair', 'pairs that share a guest are one party');
+  // An RSVP that was matched by name (Dev used another phone) can be the one two guests share.
+  m = matchReplies(people, replies(), {}, [[farid, dev]]);
+  assert.deepEqual([m.byPhone.get(farid).adults, m.byPhone.get(farid).children, m.byPhone.get(farid).whose.name], [3, 2, 'Dev Menon']);
+  // A reply she matched to a guest by hand is that guest's own, and comes before a shared one.
+  m = matchReplies(people, replies(), { 2565550170: esha }, [[esha, bala]]);
+  assert.deepEqual([m.byPhone.get(esha).by, m.byPhone.get(esha).answer, m.byPhone.get(esha).replyName], ['hand', 'yes', 'Gita Varma']);
+  // A pair with someone who is not on the list, a guest paired with themselves, and anything unreadable change nothing.
+  m = matchReplies(people, replies(), {}, [[esha, '19999999999'], [esha, esha], null, 'x', [esha], {}]);
+  assert.equal(m.byPhone.has(esha), false);
+  assert.equal(m.byPhone.size, plain.byPhone.size);
+  // A guest with no name on the list is still named in some way.
+  assert.equal(replyWords({ answer: 'no', by: 'together', whose: { phone: '1', name: '' } }), 'Declined (the RSVP they share)');
+});
+
+test('a guest who goes by another guest\'s RSVP gets the same reminders as that guest', () => {
+  const people = contacts();
+  const [asha, bala, esha] = ['12565550101', '12565550102', '12565550105'];
+  const evite = new Map(people.map((c) => [c.phone, { phone: c.phone, result: 'sent' }]));
+  const ctx = (pairs) => ({ contacts: people, match: matchReplies(people, replies(), {}, pairs).byPhone, eviteStatuses: evite });
+  const who = (id, pairs) => audience(getSend(id), ctx(pairs));
+  // On her own, Esha has not replied: she gets the reminders to RSVP and none of the others.
+  assert.deepEqual(names(who('rsvp-1', [])), ['Esha Pillai', 'Farid Khan']);
+  assert.deepEqual(names(who('yes-1', [])), ['Asha Rao', 'Chitra Nair', 'Dev Menon']);
+  // With Asha, who said yes: no more reminders to RSVP, and the reminders for guests who said yes, with Asha's party.
+  assert.deepEqual(names(who('rsvp-1', [[esha, asha]])), ['Farid Khan']);
+  assert.equal(who('rsvp-1', [[esha, asha]]).leftOut.saidYes, 4);
+  const yes = who('yes-1', [[esha, asha]]);
+  assert.deepEqual(names(yes), ['Asha Rao', 'Chitra Nair', 'Dev Menon', 'Esha Pillai']);
+  assert.deepEqual(yes.people.find((c) => c.name === 'Esha Pillai').rsvp, { adults: 2, children: 1 });
+  // With Bala, who declined: no reminder of either kind.
+  assert.deepEqual(names(who('rsvp-2', [[esha, bala]])), ['Farid Khan']);
+  assert.deepEqual(names(who('yes-2', [[esha, bala]])), ['Asha Rao', 'Chitra Nair', 'Dev Menon']);
+  assert.equal(who('yes-2', [[esha, bala]]).leftOut.declined, 2);
+});
+
 // ---- who gets what -----------------------------------------------------------
 
 function context(eviteResults) {
@@ -390,6 +459,23 @@ test('the matches she makes by hand are kept in her folder, and a damaged file m
   assert.deepEqual(store.loadLinks(), { 2565550170: '12565550107' });
   fs.writeFileSync(path.join(dir, 'reply-links.json'), '{ oops');
   assert.deepEqual(store.loadLinks(), {});
+});
+
+test('the guests she says RSVP together are kept in her folder, and a damaged file means none', () => {
+  const dir = folder();
+  const store = new Store(dir);
+  assert.deepEqual(store.loadPairs(), []);
+  store.savePairs([['12565550105', '12565550101']]);
+  assert.deepEqual(new Store(dir).loadPairs(), [['12565550105', '12565550101']]);
+  fs.writeFileSync(
+    path.join(dir, 'rsvp-together.json'),
+    JSON.stringify([['12565550105', '12565550101'], ['12565550101', '12565550105'], ['12565550105', '12565550105'], ['1', '12565550101'], ['12565550106'], 'x', null, [5, 6], ['12565550106', '12565550102', '12565550101']])
+  );
+  assert.deepEqual(store.loadPairs(), [['12565550105', '12565550101']], 'a pair is kept once, and anything else is dropped');
+  fs.writeFileSync(path.join(dir, 'rsvp-together.json'), '[ oops');
+  assert.deepEqual(store.loadPairs(), []);
+  fs.writeFileSync(path.join(dir, 'rsvp-together.json'), '{"12565550105":"12565550101"}');
+  assert.deepEqual(store.loadPairs(), []);
 });
 
 test('whether a reminder carries the picture is a setting she can change', () => {
