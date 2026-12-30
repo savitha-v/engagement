@@ -65,6 +65,26 @@ function defaultMessage(send) {
   return fs.readFileSync(path.join(__dirname, 'default-reminders', send.id + '.txt'), 'utf8').trim() + '\n';
 }
 
+// Wordings of the reminders that came with earlier copies of the sender, by fingerprint
+// (SHA-256 of the words, trimmed, with plain line endings). The page saves a message as soon
+// as anything is typed in its box, so a saved message can still be one of these word for word.
+// Such a message was never reworded by her, and the wording of this copy takes its place.
+const EARLIER_WORDINGS = new Set([
+  '0ca1a9deb0244f5670db2e008a35ff216b4bf1dc5702275d9b4ff5c720d5859f', // first reminder to RSVP, December 28
+  'db2e02ee5ebb28995f2bc22ac713138c80bbf95ddd28a87a552a35deae2816c4', // second reminder to RSVP, December 28
+  'de197004559ac20eb9a8686f6c575409abd6a7a904bc8749abb23a572826771f', // second reminder to RSVP, December 29
+  '9072ad54e407e3bd1a93cfd85480278745b12a6b1284a94c950a77a261996ae8', // second reminder for guests who said yes, December 28
+]);
+function isEarlierWording(text) {
+  const plain = String(text == null ? '' : text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  return EARLIER_WORDINGS.has(crypto.createHash('sha256').update(plain, 'utf8').digest('hex'));
+}
+
+// Starting fresh makes the sender forget who was sent what. Once it has sent to more people
+// than this, the real send has most likely happened, and she must type the words to go on.
+const FRESH_TYPED_ABOVE = 5;
+const FRESH_WORDS = 'START FRESH';
+
 function userError(message) {
   const e = new Error(message);
   e.forUser = true;
@@ -75,8 +95,12 @@ function userError(message) {
 
 const store = new Store(FOLDER);
 let settings = store.loadSettings();
+const DEFAULTS = {}; // the wording that comes with the sender
 const messages = {}; // one message for the evite and one for each reminder
-for (const send of SENDS) messages[send.id] = store.loadMessage(defaultMessage(send), send.id);
+for (const send of SENDS) {
+  DEFAULTS[send.id] = defaultMessage(send);
+  messages[send.id] = store.loadMessage(DEFAULTS[send.id], send.id, isEarlierWording);
+}
 let currentId = 'evite'; // what the page is working on: the evite, or one of the reminders
 let list = { stamp: '', parsed: parseRows([]), source: null, error: '' };
 let replies = { stamp: '', parsed: null, source: null, error: '' }; // a downloaded copy she chose
@@ -563,6 +587,7 @@ function view() {
   const text = messages[send.id];
   const preview = renderMessage(text, sample, messageExtras());
   const plan = schedule(send, dateInfo.days, today);
+  const record = store.record();
   return {
     app: 'evite-sender',
     practice: PRACTICE,
@@ -612,6 +637,7 @@ function view() {
     message: {
       send: send.id,
       text,
+      own: text.trim() !== DEFAULTS[send.id].trim(), // she has reworded it
       preview,
       previewFor: sample.name || '',
       limit: send.picture ? CAPTION_LIMIT : TEXT_LIMIT,
@@ -631,6 +657,8 @@ function view() {
       .tests(send.id)
       .slice(-4)
       .map((e) => ({ at: e.at, display: formatPhone(e.phone), result: e.result, detail: e.detail || '' })),
+    // What "Start fresh" would clear, and whether she must type the words first.
+    record: Object.assign(record, { typeFirst: record.sentPeople > FRESH_TYPED_ABOVE, words: FRESH_WORDS }),
   };
 }
 
@@ -838,6 +866,38 @@ async function act(name, body) {
       messages[send.id] = String(body.text == null ? '' : body.text).replace(/\r\n?/g, '\n');
       store.saveMessage(messages[send.id], send.id);
       return {};
+    }
+    case 'message-default': {
+      // Back to the wording that comes with the sender. Her own version is put away, not thrown out.
+      if (working()) throw userError('Wait until the sender has stopped.');
+      const send = getSend(body.send === undefined ? currentId : body.send);
+      if (!send) throw userError('The page asked for something the sender does not know.');
+      try {
+        store.forgetMessage(send.id, true);
+      } catch (e) {
+        throw userError(e.message + '. Nothing was changed.');
+      }
+      messages[send.id] = DEFAULTS[send.id];
+      return {};
+    }
+    case 'start-fresh': {
+      if (working()) throw userError('Wait until the sender has stopped, then start fresh.');
+      if (store.damaged) throw userError(store.damaged);
+      const record = store.record();
+      if (!record.events) throw userError('The log is already empty. There is nothing to clear.');
+      // The page says how much it showed her, so that this never clears more than she saw.
+      if (Number(body.events) !== record.events) throw userError('The log changed while this was on the screen. Look at it again, then start fresh.');
+      if (record.sentPeople > FRESH_TYPED_ABOVE && String(body.typed || '').trim().toUpperCase() !== FRESH_WORDS) {
+        throw userError(`Type ${FRESH_WORDS} in the box first. Nothing was cleared.`);
+      }
+      let kept;
+      try {
+        kept = store.startFresh();
+      } catch (e) {
+        throw userError(e.message + '. Nothing was cleared.');
+      }
+      runner.notice = null; // the last result line was about what is now cleared
+      return { kept };
     }
     case 'settings':
       if (working()) throw userError('Wait until the sender has stopped.');

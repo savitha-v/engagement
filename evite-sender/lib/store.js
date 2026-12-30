@@ -14,9 +14,10 @@
  *   reply-links.json     replies she matched to a guest by hand (a reply from another phone)
  *   rsvp-together.json   guests she said RSVP together (a couple listed as two guests)
  *   message.txt          the message that goes with the evite
- *   message-yes-1.txt    the message of each reminder (yes-1 to yes-3, rsvp-1 to rsvp-3)
+ *   message-yes-1.txt    the message of a reminder she reworded (rsvp-1, rsvp-2, yes-1, yes-2)
  *   send-log.csv         the log, rewritten after every result (open it in Excel or Numbers)
  *   sender-memory.json   who has already been sent the evite and each reminder (do not delete)
+ *   old-logs/            the log and the memory from before each "Start fresh", one folder a time
  *   settings.json        the pace settings
  *   whatsapp-link/       the link between this computer and WhatsApp
  *   sender-trouble.txt   technical notes about anything that went wrong
@@ -27,7 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { formatPhone } = require('./contacts');
 const { SENDS, getSend, sendLabel } = require('./sends');
-const { datesFileText } = require('./dates');
+const { datesFileText, upgradeDatesText } = require('./dates');
 
 const DEFAULT_SETTINGS = {
   batchSize: 10,
@@ -319,10 +320,23 @@ class Store {
     this._writeAtomic(this.files.together, JSON.stringify(pairs || [], null, 2) + '\n');
   }
 
-  /** reminder-dates.txt, made with the starting dates if it is not there yet. */
+  /**
+   * reminder-dates.txt, made with the starting dates if it is not there yet. A file from
+   * when there were three reminders of each kind is brought up to date once (see upgradeDatesText).
+   */
   loadDatesText() {
     const saved = this._read(this.files.dates);
-    if (saved !== null) return saved;
+    if (saved !== null) {
+      const newer = upgradeDatesText(saved);
+      if (newer === null) return saved;
+      try {
+        this._writeAtomic(this.files.dates, newer);
+        this.note('reminder-dates.txt was brought up to date: two reminders to RSVP and two for guests who said yes.');
+      } catch (e) {
+        // the new dates still apply while the sender runs
+      }
+      return newer;
+    }
     const text = datesFileText();
     try {
       this._writeAtomic(this.files.dates, text);
@@ -360,16 +374,46 @@ class Store {
    * The message as she last saved it. Until she changes a message, the wording
    * that comes with the sender is used and no file is made, so better wording
    * in a newer copy of the sender is not held back by an old file.
+   * earlier(text) says whether a text is a wording that came with an older copy of
+   * the sender. A saved message that is still one of those was never hers, so the
+   * new wording takes its place.
    */
-  loadMessage(defaultText, sendId) {
-    const saved = this._read(this.messageFile(sendId));
+  loadMessage(defaultText, sendId, earlier) {
+    const file = this.messageFile(sendId);
+    const saved = this._read(file);
+    if (saved === null) return defaultText;
     // Notepad on Windows may add a marker at the start and its own line endings.
-    if (saved !== null) return saved.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-    return defaultText;
+    const text = saved.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const same = (a, b) => String(a).trim() === String(b).trim();
+    if (same(text, defaultText) || (typeof earlier === 'function' && earlier(text))) {
+      try {
+        this.forgetMessage(sendId, false);
+      } catch (e) {
+        // the new wording is used all the same
+      }
+      return defaultText;
+    }
+    return text;
   }
 
   saveMessage(text, sendId) {
     this._writeAtomic(this.messageFile(sendId), String(text == null ? '' : text));
+  }
+
+  /**
+   * Back to the wording that comes with the sender: the saved message is taken out of the way.
+   * With keep, it is put aside under a name ending in ".previous.txt" (her own wording, in case
+   * she wants it back). Without, it is removed.
+   */
+  forgetMessage(sendId, keep) {
+    const file = this.messageFile(sendId);
+    if (!fs.existsSync(file)) return;
+    try {
+      if (keep) fs.renameSync(file, file.replace(/\.txt$/, '.previous.txt'));
+      else fs.unlinkSync(file);
+    } catch (e) {
+      throw new Error('Could not take the saved message out of the way (' + e.message + ')');
+    }
   }
 
   loadSettings() {
@@ -447,6 +491,74 @@ class Store {
     return this.events.filter((e) => sendOf(e) === want && e.result.startsWith('test_'));
   }
 
+  /**
+   * What the memory holds, for the page to show before she starts fresh:
+   * { events, sentPeople, tests, lines: ['The evite: sent to 3', ...] }.
+   * events is everything in the memory, tests included. sentPeople is how many different
+   * numbers were sent something as part of a batch (tests do not count).
+   */
+  record() {
+    const reached = new Set();
+    const lines = [];
+    const known = new Set(SENDS.map((s) => s.id));
+    const ids = SENDS.map((s) => s.id).concat([...new Set(this.events.map(sendOf))].filter((id) => !known.has(id)).sort());
+    for (const id of ids) {
+      const results = [...this.statuses(id).values()];
+      if (!results.length) continue;
+      const sent = results.filter((e) => e.result === 'sent');
+      for (const e of sent) reached.add(e.phone);
+      const other = results.length - sent.length;
+      const send = getSend(id);
+      const what = !send ? sendLabel(id) : send.group === 'evite' ? 'The evite' : send.title;
+      const parts = [];
+      if (sent.length) parts.push(`sent to ${sent.length}`);
+      if (other) parts.push(`${other} with another result`);
+      lines.push(`${what}: ${parts.join(', ')}`);
+    }
+    const tests = this.events.filter((e) => e.result.startsWith('test_')).length;
+    return { events: this.events.length, sentPeople: reached.size, tests, lines };
+  }
+
+  /**
+   * Start fresh: the record of who was sent what, and the log made from it, are put away in
+   * old-logs/<day and time>/ and the sender goes on with an empty record. Everything else stays
+   * as it is: the list, the messages, the dates, the settings, the WhatsApp link, the RSVP sheet.
+   * Returns the name of the folder the old files are in ('' when there was nothing to put away).
+   */
+  startFresh() {
+    if (this.damaged) throw new Error(this.damaged);
+    let kept = '';
+    if (this.events.length) {
+      const d = new Date();
+      const two = (n) => String(n).padStart(2, '0');
+      const base = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
+      let name = base;
+      for (let n = 2; fs.existsSync(path.join(this.dir, 'old-logs', name)); n++) name = `${base} (${n})`;
+      const dir = path.join(this.dir, 'old-logs', name);
+      // Both are written from what the sender holds right now, so they are complete even if
+      // the log in the folder is behind because another program has it open.
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, path.basename(this.files.memory)), JSON.stringify({ version: 1, events: this.events }, null, 1) + '\n');
+        fs.writeFileSync(path.join(dir, path.basename(this.files.log)), this._logText());
+      } catch (err) {
+        throw new Error('Could not put the log from before away in old-logs (' + err.message + ')');
+      }
+      kept = path.join('old-logs', name);
+    }
+    const before = this.events;
+    this.events = [];
+    try {
+      this._writeAtomic(this.files.memory, JSON.stringify({ version: 1, events: [] }, null, 1) + '\n');
+    } catch (err) {
+      this.events = before;
+      throw new Error('Could not clear sender-memory.json (' + err.message + ')');
+    }
+    this.writeLog();
+    this.note('Started fresh.' + (kept ? ` The log and the memory from before are in ${kept}.` : ''));
+    return kept;
+  }
+
   // ---- the log she can open -----------------------------------------------
 
   logRows() {
@@ -468,13 +580,18 @@ class Store {
     return rows;
   }
 
-  writeLog() {
-    const csv =
+  _logText() {
+    return (
       '\uFEFF' +
       this.logRows()
         .map((r) => [csvCell(r[0]), csvCell(r[1], true), csvCell(r[2]), csvCell(r[3]), csvCell(r[4]), csvCell(r[5], true)].join(','))
         .join('\r\n') +
-      '\r\n';
+      '\r\n'
+    );
+  }
+
+  writeLog() {
+    const csv = this._logText();
     try {
       fs.writeFileSync(this.files.log, csv);
       this.logBlocked = false;

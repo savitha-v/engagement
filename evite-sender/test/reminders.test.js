@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const dates = require('../lib/dates');
 const { looksLikeReplies, parseReplies, matchReplies, replyWords, phoneKey, nameKey } = require('../lib/replies');
-const { SENDS, getSend, audience, leftOutWords, schedule, dateBlock } = require('../lib/sends');
+const { SENDS, getSend, sendLabel, audience, leftOutWords, schedule, dateBlock } = require('../lib/sends');
 const { parseContacts, splitRows, renderMessage, leftovers, partyWords, countWords } = require('../lib/contacts');
 const { Store, cleanSettings } = require('../lib/store');
 
@@ -43,33 +43,93 @@ test('dates are read the ways she might type them, and nothing else', () => {
   assert.equal(dates.today(new Date(2027, 2, 14, 23, 59)), '2027-03-14');
 });
 
-test('the dates file starts with reminders 14, 7, and 2 days before each deadline', () => {
+test('the dates file starts with two reminders to RSVP (March 16 and 26) and two for guests who said yes (March 28 and April 4)', () => {
   const { days, problems } = dates.readDates(dates.datesFileText());
   assert.deepEqual(problems, []);
-  assert.equal(days.EVENT_DAY, '2027-04-11');
-  assert.equal(days.RSVP_LAST_DAY, '2027-03-28');
+  assert.deepEqual(days, {
+    EVENT_DAY: '2027-04-11',
+    RSVP_LAST_DAY: '2027-03-28',
+    RSVP_REMINDER_1: '2027-03-16',
+    RSVP_REMINDER_2: '2027-03-26',
+    YES_REMINDER_1: '2027-03-28',
+    YES_REMINDER_2: '2027-04-04',
+  });
   const before = (a, b) => dates.dayNumber(days[a]) - dates.dayNumber(days[b]);
-  assert.deepEqual([1, 2, 3].map((n) => before('EVENT_DAY', `YES_REMINDER_${n}`)), [14, 7, 2]);
-  assert.deepEqual([1, 2, 3].map((n) => before('RSVP_LAST_DAY', `RSVP_REMINDER_${n}`)), [14, 7, 2]);
+  assert.deepEqual([1, 2].map((n) => before('RSVP_LAST_DAY', `RSVP_REMINDER_${n}`)), [12, 2]);
+  assert.deepEqual([1, 2].map((n) => before('EVENT_DAY', `YES_REMINDER_${n}`)), [14, 7]);
+  // The comments in the file say the same.
+  assert.match(dates.datesFileText(), /start out 12 and 2 days before the last day to RSVP/);
+  assert.match(dates.datesFileText(), /start out 14 and 7 days before the engagement/);
 });
 
 test('a date she changes is used; a date she mistypes is reported and never guessed', () => {
   const edited = dates
     .datesFileText()
-    .replace('YES_REMINDER_3 = April 9, 2027', 'yes_reminder_3 = 4/8/2027')
-    .replace('RSVP_REMINDER_1 = March 14, 2027', 'RSVP_REMINDER_1 = Marhc 14, 2027')
-    .replace('RSVP_REMINDER_2 = March 21, 2027\r\n', '')
+    .replace('YES_REMINDER_2 = April 4, 2027', 'yes_reminder_2 = 4/5/2027')
+    .replace('RSVP_REMINDER_1 = March 16, 2027', 'RSVP_REMINDER_1 = Marhc 16, 2027')
+    .replace('RSVP_REMINDER_2 = March 26, 2027\r\n', '')
     .concat('PARTY_DAY = May 1, 2027\r\n');
   const { days, problems } = dates.readDates('\uFEFF' + edited);
-  assert.equal(days.YES_REMINDER_3, '2027-04-08');
+  assert.equal(days.YES_REMINDER_2, '2027-04-05');
   assert.equal('RSVP_REMINDER_1' in days, false);
   assert.equal('RSVP_REMINDER_2' in days, false);
-  assert.equal(days.RSVP_REMINDER_3, '2027-03-26');
+  assert.equal(days.YES_REMINDER_1, '2027-03-28');
   const text = problems.map((p) => p.text).join('\n');
-  assert.match(text, /RSVP_REMINDER_1: "Marhc 14, 2027" is not a date/);
+  assert.match(text, /RSVP_REMINDER_1: "Marhc 16, 2027" is not a date/);
   assert.match(text, /RSVP_REMINDER_2 is missing/);
   assert.match(text, /not understood: "PARTY_DAY = May 1, 2027"/);
   assert.equal(problems.length, 3);
+});
+
+// The dates file as the sender made it while there were three reminders of each kind.
+const SIX_DATES = [
+  '# THE DATES THE EVITE SENDER USES',
+  '',
+  'EVENT_DAY = April 11, 2027',
+  'RSVP_LAST_DAY = March 28, 2027',
+  '',
+  '# Reminders for guests who said yes.',
+  '# They start out 14, 7, and 2 days before the engagement.',
+  'YES_REMINDER_1 = March 28, 2027',
+  'YES_REMINDER_2 = April 4, 2027',
+  'YES_REMINDER_3 = April 9, 2027',
+  '',
+  '# Reminders to RSVP, for guests who have not replied.',
+  '# They start out 14, 7, and 2 days before the last day to RSVP.',
+  'RSVP_REMINDER_1 = March 14, 2027',
+  'RSVP_REMINDER_2 = March 21, 2027',
+  'RSVP_REMINDER_3 = March 26, 2027',
+  '',
+].join('\r\n');
+
+test('a dates file from when there were six reminders is brought up to date, once', () => {
+  const newer = dates.upgradeDatesText(SIX_DATES);
+  assert.equal(newer, dates.datesFileText(), 'dates she never changed move to the new starting dates');
+  assert.deepEqual(dates.readDates(newer).problems, []);
+  assert.doesNotMatch(newer, /REMINDER_3|14, 7, and 2/);
+  assert.equal(dates.upgradeDatesText(newer), null, 'a file that is up to date is left alone');
+  assert.equal(dates.upgradeDatesText(dates.datesFileText()), null);
+  assert.equal(dates.upgradeDatesText(''), null);
+
+  // A date she had changed herself is kept, however she wrote it, and so are the two main days.
+  const hers = SIX_DATES.replace('RSVP_REMINDER_1 = March 14, 2027', 'rsvp_reminder_1 = 3/10/2027')
+    .replace('YES_REMINDER_2 = April 4, 2027', 'YES_REMINDER_2 = April 3, 2027')
+    .replace('EVENT_DAY = April 11, 2027', 'EVENT_DAY = April 17, 2027')
+    .replace('RSVP_REMINDER_3 = March 26, 2027', 'RSVP_REMINDER_3 = March 27, 2027');
+  const kept = dates.readDates(dates.upgradeDatesText(hers));
+  assert.deepEqual(kept.problems, []);
+  assert.deepEqual(kept.days, {
+    EVENT_DAY: '2027-04-17',
+    RSVP_LAST_DAY: '2027-03-28',
+    RSVP_REMINDER_1: '2027-03-10',
+    RSVP_REMINDER_2: '2027-03-26',
+    YES_REMINDER_1: '2027-03-28',
+    YES_REMINDER_2: '2027-04-03',
+  });
+  // A date she had mistyped is not silently replaced: it is carried over, and still reported.
+  const typo = dates.readDates(dates.upgradeDatesText(SIX_DATES.replace('YES_REMINDER_1 = March 28, 2027', 'YES_REMINDER_1 = Marhc 28, 2027')));
+  assert.match(typo.problems.map((p) => p.text).join('\n'), /YES_REMINDER_1: "Marhc 28, 2027" is not a date/);
+  assert.equal(typo.problems.length, 1);
 });
 
 // ---- the replies -------------------------------------------------------------
@@ -273,12 +333,17 @@ function context(eviteResults) {
 }
 const names = (who) => who.people.map((c) => c.name);
 
-test('there are seven things to send: the evite and six reminders', () => {
-  assert.deepEqual(SENDS.map((s) => s.id), ['evite', 'rsvp-1', 'rsvp-2', 'rsvp-3', 'yes-1', 'yes-2', 'yes-3']);
+test('there are five things to send: the evite, two reminders to RSVP, and two for guests who said yes', () => {
+  assert.deepEqual(SENDS.map((s) => s.id), ['evite', 'rsvp-1', 'rsvp-2', 'yes-1', 'yes-2']);
   assert.equal(getSend('yes-2').title, 'Second reminder for guests who said yes');
-  assert.equal(getSend('rsvp-3').dateKey, 'RSVP_REMINDER_3');
+  assert.equal(getSend('rsvp-2').title, 'Second reminder to RSVP');
+  assert.equal(getSend('rsvp-2').dateKey, 'RSVP_REMINDER_2');
   assert.equal(getSend(undefined).id, 'evite');
   assert.equal(getSend('nonsense'), null);
+  // The third reminders are gone, but a result for one in an older log still has a name.
+  assert.equal(getSend('rsvp-3'), null);
+  assert.equal(getSend('yes-3'), null);
+  assert.deepEqual(['evite', 'rsvp-2', 'yes-1', 'rsvp-3', 'yes-3', 'nonsense'].map(sendLabel), ['Evite', 'RSVP reminder 2', 'Yes reminder 1', 'RSVP reminder 3', 'Yes reminder 3', 'nonsense']);
 });
 
 test('guests who said yes get the yes reminders, with their own party size', () => {
@@ -316,18 +381,19 @@ test('without the replies file a reminder goes to nobody; the evite goes to the 
 test('the planned day of each reminder, and when reminders switch off', () => {
   const { days } = dates.readDates(dates.datesFileText());
   const plan = (id, today) => schedule(getSend(id), days, today);
-  assert.deepEqual(plan('rsvp-1', '2026-12-29'), { planned: '2027-03-14', plannedText: 'March 14, 2027', note: '14 days before the last day to RSVP', state: 'future', away: 75 });
-  assert.equal(plan('rsvp-1', '2027-03-14').state, 'today');
-  assert.deepEqual([plan('rsvp-1', '2027-03-15').state, plan('rsvp-1', '2027-03-15').away], ['past', -1]);
-  assert.equal(plan('yes-3', '2027-04-01').note, '2 days before the engagement');
-  assert.equal(plan('yes-1', '2027-04-01').plannedText, 'March 28, 2027');
+  assert.deepEqual(plan('rsvp-1', '2026-12-29'), { planned: '2027-03-16', plannedText: 'March 16, 2027', note: '12 days before the last day to RSVP', state: 'future', away: 77 });
+  assert.equal(plan('rsvp-1', '2027-03-16').state, 'today');
+  assert.deepEqual([plan('rsvp-1', '2027-03-17').state, plan('rsvp-1', '2027-03-17').away], ['past', -1]);
+  assert.deepEqual([plan('rsvp-2', '2027-03-20').plannedText, plan('rsvp-2', '2027-03-20').note], ['March 26, 2027', '2 days before the last day to RSVP']);
+  assert.deepEqual([plan('yes-1', '2027-04-01').plannedText, plan('yes-1', '2027-04-01').note], ['March 28, 2027', '14 days before the engagement']);
+  assert.deepEqual([plan('yes-2', '2027-04-01').plannedText, plan('yes-2', '2027-04-01').note], ['April 4, 2027', '7 days before the engagement']);
   assert.equal(plan('evite', '2027-04-01').state, '');
 
   assert.equal(dateBlock(getSend('evite'), {}, '2027-06-01'), '');
-  assert.equal(dateBlock(getSend('rsvp-3'), days, '2027-03-28'), '', 'the last day to RSVP still counts');
-  assert.match(dateBlock(getSend('rsvp-3'), days, '2027-03-29'), /last day to RSVP \(March 28, 2027\) has passed/);
-  assert.equal(dateBlock(getSend('yes-3'), days, '2027-04-11'), '');
-  assert.match(dateBlock(getSend('yes-3'), days, '2027-04-12'), /engagement day \(April 11, 2027\) has passed/);
+  assert.equal(dateBlock(getSend('rsvp-2'), days, '2027-03-28'), '', 'the last day to RSVP still counts');
+  assert.match(dateBlock(getSend('rsvp-2'), days, '2027-03-29'), /last day to RSVP \(March 28, 2027\) has passed/);
+  assert.equal(dateBlock(getSend('yes-2'), days, '2027-04-11'), '');
+  assert.match(dateBlock(getSend('yes-2'), days, '2027-04-12'), /engagement day \(April 11, 2027\) has passed/);
   const broken = Object.assign({}, days);
   delete broken.YES_REMINDER_2;
   assert.match(dateBlock(getSend('yes-2'), broken, '2027-03-01'), /cannot be read/);
@@ -338,12 +404,13 @@ test('the planned day of each reminder, and when reminders switch off', () => {
 
 // ---- the words ---------------------------------------------------------------
 
-test('party words and counts read naturally', () => {
+test('party words and counts read naturally: "you" for a guest alone, "you and your family" for a party', () => {
   assert.equal(partyWords(1, 0), 'you');
-  assert.equal(partyWords(2, 0), 'you and your guest');
-  assert.equal(partyWords(1, 1), 'you and your guest');
-  assert.equal(partyWords(2, 2), 'you and your 3 guests');
+  assert.equal(partyWords(2, 0), 'you and your family');
+  assert.equal(partyWords(1, 1), 'you and your family');
+  assert.equal(partyWords(2, 2), 'you and your family');
   assert.equal(partyWords(0, 0), 'you');
+  assert.equal(partyWords(0, 1), 'you');
   assert.equal(countWords(1, 0), '1 adult');
   assert.equal(countWords(2, 0), '2 adults');
   assert.equal(countWords(2, 1), '2 adults and 1 child');
@@ -355,8 +422,9 @@ test('a reminder is filled in for each guest, and anything left over is caught',
   const guest = { name: 'Asha Rao', rsvp: { adults: 2, children: 1 } };
   assert.equal(
     renderMessage('Dear {name},\nSee {party} on {event_date}. RSVP for {count}. Reply by {RSVP_BY}.', guest, extras),
-    'Dear Asha Rao,\nSee you and your 2 guests on Sunday, April 11, 2027. RSVP for 2 adults and 1 child. Reply by March 28, 2027.'
+    'Dear Asha Rao,\nSee you and your family on Sunday, April 11, 2027. RSVP for 2 adults and 1 child. Reply by March 28, 2027.'
   );
+  assert.equal(renderMessage('We cannot wait to see {party}.', { name: 'Chitra Nair', rsvp: { adults: 1, children: 0 } }, extras), 'We cannot wait to see you.');
   // The evite's message works as it always did.
   assert.equal(renderMessage('Dear {name},\n\nPlease join us.', { name: 'Asha' }), 'Dear Asha,\n\nPlease join us.');
   assert.equal(renderMessage('Dear {name},\n\nPlease join us.', { name: '' }), 'Please join us.');
@@ -411,6 +479,38 @@ test('each reminder has its own message file, and unedited wording is never froz
   assert.equal(store.loadMessage('default', 'rsvp-1'), 'From Notepad\nline two\n');
 });
 
+test('a saved message that is still the wording of an older sender gives way to the new wording; her own wording never does', () => {
+  const dir = folder();
+  const store = new Store(dir);
+  const file = (id) => path.join(dir, `message-${id}.txt`);
+  const wasOld = (text) => text.trim() === 'The old wording';
+  // The page saves a message as soon as anything is typed in its box, so the old wording can be on file word for word.
+  fs.writeFileSync(file('rsvp-2'), '\uFEFFThe old wording\r\n');
+  assert.equal(store.loadMessage('The new wording\n', 'rsvp-2', wasOld), 'The new wording\n');
+  assert.equal(fs.existsSync(file('rsvp-2')), false, 'the file is cleared away, so later wording is not held back either');
+  // The same goes for a saved copy of the wording as it is now.
+  fs.writeFileSync(file('yes-1'), 'The new wording\n\n');
+  assert.equal(store.loadMessage('The new wording\n', 'yes-1', wasOld), 'The new wording\n');
+  assert.equal(fs.existsSync(file('yes-1')), false);
+  // What she wrote herself stays, even if it differs by one word.
+  fs.writeFileSync(file('yes-2'), 'The old wording, plus a line of hers\n');
+  assert.equal(store.loadMessage('The new wording\n', 'yes-2', wasOld), 'The old wording, plus a line of hers\n');
+  assert.equal(fs.existsSync(file('yes-2')), true);
+
+  // "Use the wording that came with the sender": her version is put aside, not thrown out.
+  store.forgetMessage('yes-2', true);
+  assert.equal(fs.existsSync(file('yes-2')), false);
+  assert.equal(fs.readFileSync(path.join(dir, 'message-yes-2.previous.txt'), 'utf8'), 'The old wording, plus a line of hers\n');
+  assert.equal(store.loadMessage('The new wording\n', 'yes-2', wasOld), 'The new wording\n');
+  store.saveMessage('Hers again\n', 'yes-2');
+  store.forgetMessage('yes-2', true);
+  assert.equal(fs.readFileSync(path.join(dir, 'message-yes-2.previous.txt'), 'utf8'), 'Hers again\n', 'only the latest one is kept');
+  store.forgetMessage('yes-2', true); // nothing saved: nothing to do
+  store.saveMessage('The evite, hers\n');
+  store.forgetMessage(undefined, true);
+  assert.equal(fs.readFileSync(path.join(dir, 'message.previous.txt'), 'utf8'), 'The evite, hers\n');
+});
+
 test('the dates file is made on first use and then left alone', () => {
   const dir = folder();
   const store = new Store(dir);
@@ -418,9 +518,122 @@ test('the dates file is made on first use and then left alone', () => {
   const first = store.loadDatesText();
   assert.match(first, /YES_REMINDER_1 = March 28, 2027/);
   assert.equal(fs.readFileSync(path.join(dir, 'reminder-dates.txt'), 'utf8'), first);
-  fs.writeFileSync(path.join(dir, 'reminder-dates.txt'), first.replace('April 9, 2027', 'April 8, 2027'));
-  assert.match(store.loadDatesText(), /YES_REMINDER_3 = April 8, 2027/);
+  fs.writeFileSync(path.join(dir, 'reminder-dates.txt'), first.replace('April 4, 2027', 'April 5, 2027'));
+  assert.match(store.loadDatesText(), /YES_REMINDER_2 = April 5, 2027/);
   assert.notEqual(store.datesStamp(), 'none');
+  // Her own notes and layout stay too: the file is only ever rewritten when it is one from before.
+  const hers = first.replace('# THE DATES', '# MY DATES').replace('April 4, 2027', '4/6/2027');
+  fs.writeFileSync(path.join(dir, 'reminder-dates.txt'), hers);
+  assert.equal(store.loadDatesText(), hers);
+  assert.equal(fs.readFileSync(path.join(dir, 'reminder-dates.txt'), 'utf8'), hers);
+});
+
+test('her dates file from when there were six reminders is rewritten once, keeping what she changed', () => {
+  const dir = folder();
+  fs.writeFileSync(path.join(dir, 'reminder-dates.txt'), SIX_DATES.replace('YES_REMINDER_1 = March 28, 2027', 'YES_REMINDER_1 = March 27, 2027'));
+  const store = new Store(dir);
+  const now = store.loadDatesText();
+  assert.equal(fs.readFileSync(path.join(dir, 'reminder-dates.txt'), 'utf8'), now, 'the file in her folder is the new one');
+  assert.deepEqual(dates.readDates(now), {
+    days: { EVENT_DAY: '2027-04-11', RSVP_LAST_DAY: '2027-03-28', RSVP_REMINDER_1: '2027-03-16', RSVP_REMINDER_2: '2027-03-26', YES_REMINDER_1: '2027-03-27', YES_REMINDER_2: '2027-04-04' },
+    problems: [],
+  });
+  assert.match(fs.readFileSync(path.join(dir, 'sender-trouble.txt'), 'utf8'), /reminder-dates\.txt was brought up to date/);
+  assert.equal(store.loadDatesText(), now, 'and after that it is left alone');
+});
+
+// ---- starting fresh ----------------------------------------------------------
+
+test('what the memory holds is summed up in words, and tests are counted apart', () => {
+  const dir = folder();
+  const store = new Store(dir);
+  assert.deepEqual(store.record(), { events: 0, sentPeople: 0, tests: 0, lines: [] });
+  store.addEvent({ phone: '12565550101', name: 'Asha Rao', result: 'sent' }); // the evite: events from the first version carry no mark
+  store.addEvent({ phone: '12565550102', name: 'Bala Iyer', result: 'sent' });
+  store.addEvent({ phone: '12565550199', name: 'Test Guest', result: 'not_on_whatsapp' });
+  store.addEvent({ phone: '12565550103', name: 'Chitra Nair', result: 'failed' });
+  store.addEvent({ phone: '12565550103', name: 'Chitra Nair', result: 'cleared' }); // put back to try again: no result
+  store.addEvent({ phone: '12565550100', result: 'test_sent' });
+  store.addEvent({ send: 'rsvp-1', phone: '12565550101', name: 'Asha Rao', result: 'sent' });
+  store.addEvent({ send: 'yes-1', phone: '12565550102', name: 'Bala Iyer', result: 'sent' });
+  store.addEvent({ send: 'yes-1', phone: '12565550100', result: 'test_sent' });
+  store.addEvent({ send: 'yes-3', phone: '12565550104', name: 'Dev Menon', result: 'sent' }); // a reminder the sender no longer has
+  assert.deepEqual(store.record(), {
+    events: 10,
+    sentPeople: 3,
+    tests: 2,
+    lines: [
+      'The evite: sent to 2, 1 with another result',
+      'First reminder to RSVP: sent to 1',
+      'First reminder for guests who said yes: sent to 1',
+      'Yes reminder 3: sent to 1',
+    ],
+  });
+});
+
+test('starting fresh empties the log and the memory, puts the old ones away, and touches nothing else', () => {
+  const dir = folder();
+  let store = new Store(dir);
+  assert.equal(store.startFresh(), '', 'nothing to put away in a new folder');
+  assert.equal(fs.existsSync(path.join(dir, 'old-logs')), false);
+
+  store.saveList('csv', LIST);
+  store.saveMessage('Hers\n', 'yes-1');
+  store.saveSettings({ batchSize: 5 });
+  store.savePairs([['12565550105', '12565550101']]);
+  store.saveLinks({ 2565550170: '12565550106' });
+  store.saveSheetLink({ url: 'https://script.google.com/macros/s/made-up/exec', key: 'a'.repeat(64) });
+  const datesText = store.loadDatesText();
+  fs.mkdirSync(path.join(dir, 'whatsapp-link'));
+  fs.writeFileSync(path.join(dir, 'whatsapp-link', 'session'), 'linked');
+  store.addEvent({ phone: '12565550101', name: 'Asha Rao', result: 'sent' });
+  store.addEvent({ send: 'rsvp-1', phone: '12565550101', name: 'Asha Rao', result: 'sent' });
+  store.addEvent({ phone: '12565550100', result: 'test_sent' });
+  const memoryBefore = fs.readFileSync(path.join(dir, 'sender-memory.json'), 'utf8');
+  const logBefore = fs.readFileSync(path.join(dir, 'send-log.csv'), 'utf8');
+  assert.equal(logBefore.trim().split('\r\n').length, 4);
+
+  const kept = store.startFresh();
+  assert.match(kept, /^old-logs[\\/]\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$/);
+  assert.equal(fs.readFileSync(path.join(dir, kept, 'sender-memory.json'), 'utf8'), memoryBefore, 'the memory from before is kept whole');
+  assert.equal(fs.readFileSync(path.join(dir, kept, 'send-log.csv'), 'utf8'), logBefore, 'and so is the log');
+  assert.deepEqual(store.record(), { events: 0, sentPeople: 0, tests: 0, lines: [] });
+  assert.equal(store.statuses('evite').size + store.statuses('rsvp-1').size + store.tests('evite').length, 0);
+  assert.equal(fs.readFileSync(path.join(dir, 'send-log.csv'), 'utf8'), '\uFEFFWhen,Name,Phone,Message,Result,Details\r\n', 'the log has only its header row');
+
+  // A sender started afterward begins from the empty memory too.
+  store = new Store(dir);
+  assert.equal(store.damaged, '');
+  assert.equal(store.statuses('evite').size, 0);
+  // Everything else is as it was.
+  assert.equal(store.currentList().kind, 'csv');
+  assert.equal(store.loadMessage('default', 'yes-1'), 'Hers\n');
+  assert.equal(store.loadSettings().batchSize, 5);
+  assert.deepEqual(store.loadPairs(), [['12565550105', '12565550101']]);
+  assert.deepEqual(store.loadLinks(), { 2565550170: '12565550106' });
+  assert.equal(store.loadSheetLink().key, 'a'.repeat(64));
+  assert.equal(store.loadDatesText(), datesText);
+  assert.equal(fs.readFileSync(path.join(dir, 'whatsapp-link', 'session'), 'utf8'), 'linked');
+
+  // A second fresh start in the same second gets its own folder, and nothing kept before is overwritten.
+  store.addEvent({ phone: '12565550102', name: 'Bala Iyer', result: 'sent' });
+  const again = store.startFresh();
+  store.addEvent({ phone: '12565550103', name: 'Chitra Nair', result: 'sent' });
+  const third = store.startFresh();
+  assert.equal(new Set([kept, again, third]).size, 3);
+  assert.equal(fs.readFileSync(path.join(dir, kept, 'sender-memory.json'), 'utf8'), memoryBefore);
+  assert.match(fs.readFileSync(path.join(dir, again, 'sender-memory.json'), 'utf8'), /Bala Iyer/);
+  assert.match(fs.readFileSync(path.join(dir, third, 'sender-memory.json'), 'utf8'), /Chitra Nair/);
+});
+
+test('a memory file that cannot be read is never cleared by starting fresh', () => {
+  const dir = folder();
+  fs.writeFileSync(path.join(dir, 'sender-memory.json'), '{ "events": [ oops');
+  const store = new Store(dir);
+  assert.notEqual(store.damaged, '');
+  assert.throws(() => store.startFresh(), /sender-memory\.json could not be read/);
+  assert.equal(fs.readFileSync(path.join(dir, 'sender-memory.json'), 'utf8'), '{ "events": [ oops');
+  assert.equal(fs.existsSync(path.join(dir, 'old-logs')), false);
 });
 
 test('a new replies file replaces the old one, which is kept, and how old the chosen file was is remembered', () => {
@@ -480,13 +693,13 @@ test('the guests she says RSVP together are kept in her folder, and a damaged fi
 
 test('whether a reminder carries the picture is a setting she can change', () => {
   const fresh = cleanSettings({});
-  assert.deepEqual(fresh.pictures, { 'rsvp-1': true, 'rsvp-2': true, 'rsvp-3': true, 'yes-1': false, 'yes-2': false, 'yes-3': false });
-  const changed = cleanSettings({ pictures: { 'yes-1': true, 'rsvp-2': false, evite: false, nonsense: true, 'yes-2': 'yes' } });
-  assert.deepEqual(changed.pictures, { 'rsvp-1': true, 'rsvp-2': false, 'rsvp-3': true, 'yes-1': true, 'yes-2': false, 'yes-3': false });
+  assert.deepEqual(fresh.pictures, { 'rsvp-1': true, 'rsvp-2': true, 'yes-1': false, 'yes-2': false });
+  const changed = cleanSettings({ pictures: { 'yes-1': true, 'rsvp-2': false, evite: false, nonsense: true, 'yes-2': 'yes', 'yes-3': true } });
+  assert.deepEqual(changed.pictures, { 'rsvp-1': true, 'rsvp-2': false, 'yes-1': true, 'yes-2': false }, 'a choice for a reminder that no longer exists is dropped');
   const dir = folder();
   const store = new Store(dir);
-  store.saveSettings({ pictures: { 'yes-3': true } });
-  assert.equal(store.saveSettings({ batchSize: 5 }).pictures['yes-3'], true, 'saving the pace keeps the picture choices');
+  store.saveSettings({ pictures: { 'yes-2': true } });
+  assert.equal(store.saveSettings({ batchSize: 5 }).pictures['yes-2'], true, 'saving the pace keeps the picture choices');
 });
 
 // ---- the replies as an Excel download ---------------------------------------

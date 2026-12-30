@@ -230,11 +230,10 @@ function parseRows(inputRows, options) {
   return out;
 }
 
-/** "you", "you and your guest", or "you and your 2 guests". */
+/** "you" for a guest whose RSVP is for one person, "you and your family" for a larger party. */
 function partyWords(adults, children) {
   const others = Math.max(0, (Number(adults) || 0) + (Number(children) || 0) - 1);
-  if (others === 0) return 'you';
-  return others === 1 ? 'you and your guest' : `you and your ${others} guests`;
+  return others === 0 ? 'you' : 'you and your family';
 }
 
 /** "1 adult", "2 adults", or "2 adults and 1 child". */
@@ -250,7 +249,7 @@ function countWords(adults, children) {
 /**
  * Fills in the message for one person.
  *   {name}        the person's name, as it is on the list
- *   {party}       "you", "you and your guest", or "you and your 2 guests"   (guests who said yes)
+ *   {party}       "you", or "you and your family" for a party of two or more  (guests who said yes)
  *   {count}       "2 adults and 1 child"                                     (guests who said yes)
  *   {event_date}  "Sunday, April 11, 2027"
  *   {rsvp_by}     "March 28, 2027"

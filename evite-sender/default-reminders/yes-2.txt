@@ -1,10 +1,12 @@
 Dear {name},
 
-The Nischitartham (engagement ceremony) of Savitha and Naveen is almost here, and we are so looking forward to celebrating with {party}.
+The Nischitartham (engagement ceremony) of Savitha and Naveen is almost here, and we cannot wait to see {party}.
 
-We will see you on {event_date}, at 9:00 in the morning. Lunch will follow the ceremony.
+Please join us on {event_date}, at 9:00 in the morning. Lunch will follow the ceremony.
 
-The schedule, directions, and travel notes are here: https://savitha-v.github.io/engagement/
+Directions and the schedule for the morning are here: https://savitha-v.github.io/engagement/
+
+If anything has changed, please let us know.
 
 With warm regards,
 Mr. & Mrs. Venkatesh

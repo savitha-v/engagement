@@ -20,11 +20,21 @@ const DEFAULT_DATES = {
   RSVP_LAST_DAY: 'March 28, 2027',
   YES_REMINDER_1: 'March 28, 2027',
   YES_REMINDER_2: 'April 4, 2027',
-  YES_REMINDER_3: 'April 9, 2027',
+  RSVP_REMINDER_1: 'March 16, 2027',
+  RSVP_REMINDER_2: 'March 26, 2027',
+};
+
+// What the file started out with while there were three reminders of each kind.
+// A date that still says this was never changed by her, so it moves to the new starting date.
+const EARLIER_DATES = {
+  EVENT_DAY: 'April 11, 2027',
+  RSVP_LAST_DAY: 'March 28, 2027',
+  YES_REMINDER_1: 'March 28, 2027',
+  YES_REMINDER_2: 'April 4, 2027',
   RSVP_REMINDER_1: 'March 14, 2027',
   RSVP_REMINDER_2: 'March 21, 2027',
-  RSVP_REMINDER_3: 'March 26, 2027',
 };
+const RETIRED_KEYS = ['YES_REMINDER_3', 'RSVP_REMINDER_3'];
 
 const two = (n) => String(n).padStart(2, '0');
 
@@ -96,19 +106,48 @@ function datesFileText(values) {
     `EVENT_DAY = ${v.EVENT_DAY}`,
     `RSVP_LAST_DAY = ${v.RSVP_LAST_DAY}`,
     '',
-    '# Reminders for guests who said yes.',
-    '# They start out 14, 7, and 2 days before the engagement.',
-    `YES_REMINDER_1 = ${v.YES_REMINDER_1}`,
-    `YES_REMINDER_2 = ${v.YES_REMINDER_2}`,
-    `YES_REMINDER_3 = ${v.YES_REMINDER_3}`,
-    '',
     '# Reminders to RSVP, for guests who have not replied.',
-    '# They start out 14, 7, and 2 days before the last day to RSVP.',
+    '# They start out 12 and 2 days before the last day to RSVP.',
     `RSVP_REMINDER_1 = ${v.RSVP_REMINDER_1}`,
     `RSVP_REMINDER_2 = ${v.RSVP_REMINDER_2}`,
-    `RSVP_REMINDER_3 = ${v.RSVP_REMINDER_3}`,
+    '',
+    '# Reminders for guests who said yes.',
+    '# They start out 14 and 7 days before the engagement.',
+    `YES_REMINDER_1 = ${v.YES_REMINDER_1}`,
+    `YES_REMINDER_2 = ${v.YES_REMINDER_2}`,
     '',
   ].join('\r\n');
+}
+
+/** The NAME = value lines of a dates file, as typed: [{ key, value }]. Other lines are left out. */
+function dateLines(text) {
+  const out = [];
+  for (const raw of String(text == null ? '' : text).replace(/^\uFEFF/, '').split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const x = /^([A-Za-z0-9_ ]+?)\s*[=:]\s*(.*)$/.exec(line);
+    if (x) out.push({ key: x[1].trim().toUpperCase().replace(/\s+/g, '_'), value: x[2].trim() });
+  }
+  return out;
+}
+
+/**
+ * A dates file from when there were three reminders of each kind, brought up to date.
+ * Returns the new text, or null when the file is not such a file and stays as it is.
+ * A date she changed herself is kept as she typed it. A date she never changed moves
+ * to the new starting date. The two third reminders are gone.
+ */
+function upgradeDatesText(text) {
+  const lines = dateLines(text);
+  if (!lines.some((l) => RETIRED_KEYS.includes(l.key))) return null;
+  const values = {};
+  for (const l of lines) {
+    if (!(l.key in DEFAULT_DATES) || !l.value) continue;
+    const day = parseDay(l.value);
+    if (day && day === parseDay(EARLIER_DATES[l.key])) continue; // never changed: the new starting date
+    values[l.key] = l.value; // hers, even if it cannot be read, so that she is told about it
+  }
+  return datesFileText(values);
 }
 
 /**
@@ -142,4 +181,4 @@ function readDates(text) {
   return { days, problems };
 }
 
-module.exports = { DEFAULT_DATES, MONTHS, parseDay, dayNumber, longDate, today, datesFileText, readDates };
+module.exports = { DEFAULT_DATES, MONTHS, parseDay, dayNumber, longDate, today, datesFileText, readDates, upgradeDatesText };

@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * What the sender can send: the evite itself, three reminders for guests who
- * said yes, and three reminders to RSVP for guests who have not replied.
+ * What the sender can send: the evite itself, two reminders to RSVP for guests
+ * who have not replied, and two reminders for guests who said yes.
  * Each one has its own message, its own planned day, and its own record of
  * who got it, so a reminder never counts as the evite and nobody gets the
  * same reminder twice.
@@ -16,10 +16,12 @@
 
 const { dayNumber, longDate } = require('./dates');
 
-const ORDINAL = ['First', 'Second', 'Third'];
+const ORDINAL = ['First', 'Second'];
+// How many reminders each group has. (There were three of each until her father asked for two.)
+const HOW_MANY = [1, 2];
 
 const SENDS = [{ id: 'evite', group: 'evite', n: 0, title: 'The evite', label: 'Evite', dateKey: '', picture: true }];
-for (const n of [1, 2, 3]) {
+for (const n of HOW_MANY) {
   SENDS.push({
     id: `rsvp-${n}`,
     group: 'rsvp',
@@ -30,7 +32,7 @@ for (const n of [1, 2, 3]) {
     picture: true, // the evite again, so the guest sees what the reminder is about
   });
 }
-for (const n of [1, 2, 3]) {
+for (const n of HOW_MANY) {
   SENDS.push({
     id: `yes-${n}`,
     group: 'yes',
@@ -48,9 +50,12 @@ function getSend(id) {
   return BY_ID.get(String(id || 'evite')) || null;
 }
 
+// Reminders the sender had until December 2026. Results for them stay in an older log under these names.
+const RETIRED_LABELS = { 'rsvp-3': 'RSVP reminder 3', 'yes-3': 'Yes reminder 3' };
+
 function sendLabel(id) {
   const s = getSend(id);
-  return s ? s.label : String(id || '');
+  return s ? s.label : RETIRED_LABELS[id] || String(id || '');
 }
 
 /**

@@ -14,6 +14,7 @@ evite-sender/package-lock.json
 # Everything the evite sender keeps. Its own folder is outside the repository,
 # but these names are refused here as well.
 sender-memory.json
+old-logs/
 sender-trouble.txt
 rsvp-sheet-link.json
 practice-sheet-key.txt

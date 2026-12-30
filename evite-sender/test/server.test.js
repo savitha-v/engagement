@@ -30,10 +30,8 @@ function datesFile(change) {
       RSVP_LAST_DAY: day(20),
       YES_REMINDER_1: day(5),
       YES_REMINDER_2: day(-1),
-      YES_REMINDER_3: day(28),
       RSVP_REMINDER_1: day(10),
       RSVP_REMINDER_2: day(0),
-      RSVP_REMINDER_3: day(18),
     },
     change || {}
   );
@@ -104,7 +102,8 @@ test('the whole round: the evite, the replies, and each kind of reminder', async
   try {
     let s = await until((x) => x.whatsapp.status === 'ready', 'WhatsApp');
     assert.equal(s.practice, true);
-    assert.deepEqual(s.sends.map((x) => x.id), ['evite', 'rsvp-1', 'rsvp-2', 'rsvp-3', 'yes-1', 'yes-2', 'yes-3']);
+    assert.deepEqual(s.sends.map((x) => x.id), ['evite', 'rsvp-1', 'rsvp-2', 'yes-1', 'yes-2']);
+    assert.deepEqual(s.sends.map((x) => x.title), ['The evite', 'First reminder to RSVP', 'Second reminder to RSVP', 'First reminder for guests who said yes', 'Second reminder for guests who said yes']);
     assert.equal(s.send.id, 'evite');
     assert.deepEqual(s.dates.problems, []);
 
@@ -202,7 +201,7 @@ test('the whole round: the evite, the replies, and each kind of reminder', async
     assert.equal(fs.readFileSync(path.join(folder, 'message-yes-2.txt'), 'utf8'), 'Dear {name}, see {party} soon at [venue].');
     assert.equal(fs.existsSync(path.join(folder, 'message-yes-1.txt')), false);
     s = await api('choose-send', { id: 'yes-2' });
-    assert.equal(s.message.preview, 'Dear Asha Rao, see you and your 2 guests soon at [venue].');
+    assert.equal(s.message.preview, 'Dear Asha Rao, see you and your family soon at [venue].');
     assert.deepEqual(s.message.leftovers, ['[venue]']);
     assert.equal(s.send.state, 'past');
     await rested();
@@ -234,7 +233,7 @@ test('the whole round: the evite, the replies, and each kind of reminder', async
     s = await api('state');
     assert.deepEqual(names(s), ['Asha Rao', 'Chitra Nair', 'Esha Pillai'], 'a guest who has said yes since then now gets the yes reminders');
     assert.equal(s.run.whyNot, '');
-    assert.equal(sendOf(s, 'rsvp-3').people, 3, 'and no longer gets reminders to RSVP');
+    assert.equal(sendOf(s, 'rsvp-2').people, 3, 'and no longer gets reminders to RSVP');
 
     // ---- a reply from another phone: she says whose it is, once
     assert.deepEqual(s.replies.unmatched.map((u) => [u.name, u.key]), [['Gita Varma', '2565550170']]);
@@ -247,21 +246,22 @@ test('the whole round: the evite, the replies, and each kind of reminder', async
     assert.deepEqual(s.replies.linked.map((u) => [u.name, u.replyName, u.by, u.reply]), [['Hari Das', 'Gita Varma', 'hand', 'Yes, 2 adults']]);
     assert.deepEqual(names(s), ['Asha Rao', 'Chitra Nair', 'Esha Pillai', 'Hari Das'], 'Hari now gets the yes reminders');
     assert.equal(s.people[3].reply, 'Yes, 2 adults');
-    assert.equal(sendOf(s, 'rsvp-3').people, 2, 'and no more reminders to RSVP');
+    assert.equal(sendOf(s, 'rsvp-2').people, 2, 'and no more reminders to RSVP');
     assert.equal(s.replies.counts.onList, 5);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'reply-links.json'), 'utf8')), { 2565550170: '12565550107' });
     s = await api('unlink-reply', { key: '2565550170' });
     assert.deepEqual(s.replies.unmatched.map((u) => u.name), ['Gita Varma']);
-    assert.equal(sendOf(s, 'rsvp-3').people, 3);
+    assert.equal(sendOf(s, 'rsvp-2').people, 3);
     await assert.rejects(() => api('unlink-reply', { key: '2565550170' }), /not matched by you/);
 
     // ---- she changes a date in the file, and the page follows
-    fs.writeFileSync(path.join(folder, 'reminder-dates.txt'), datesFile({ YES_REMINDER_2: day(0), RSVP_LAST_DAY: day(-1), RSVP_REMINDER_3: 'Marhc 3, 2027' }));
+    fs.writeFileSync(path.join(folder, 'reminder-dates.txt'), datesFile({ YES_REMINDER_2: day(0), RSVP_LAST_DAY: day(-1), YES_REMINDER_1: 'Marhc 3, 2027' }));
     s = await until((x) => x.send.state === 'today', 'the changed date');
     assert.match(sendOf(s, 'rsvp-1').off, /last day to RSVP .* has passed/);
-    assert.equal(sendOf(s, 'rsvp-3').state, 'unreadable');
-    assert.match(s.dates.problems.join('\n'), /RSVP_REMINDER_3: "Marhc 3, 2027" is not a date/);
-    s = await api('choose-send', { id: 'rsvp-3' });
+    assert.equal(sendOf(s, 'yes-1').state, 'unreadable');
+    assert.match(s.dates.problems.join('\n'), /YES_REMINDER_1: "Marhc 3, 2027" is not a date/);
+    s = await api('choose-send', { id: 'yes-1' });
+    assert.deepEqual(s.run.nextBatch.map((p) => p.name), ['Esha Pillai'], 'the guest who said yes after the first batch is still waiting for it');
     assert.match(s.run.whyNot, /cannot be read/);
     await rested();
     await assert.rejects(() => api('send', { phones: s.run.nextBatch.map((p) => p.phone) }), /cannot be read/);
@@ -293,9 +293,10 @@ test('a folder from before there were reminders opens as it was', async () => {
     assert.equal(s.run.nextBatch[0].name, 'Bala Iyer');
     // The dates file was made, with the dates she agreed to.
     const made = fs.readFileSync(path.join(folder, 'reminder-dates.txt'), 'utf8');
-    assert.match(made, /YES_REMINDER_1 = March 28, 2027\r\nYES_REMINDER_2 = April 4, 2027\r\nYES_REMINDER_3 = April 9, 2027/);
-    assert.match(made, /RSVP_REMINDER_1 = March 14, 2027\r\nRSVP_REMINDER_2 = March 21, 2027\r\nRSVP_REMINDER_3 = March 26, 2027/);
-    assert.deepEqual(s.sends.slice(1).map((x) => x.planned), ['March 14, 2027', 'March 21, 2027', 'March 26, 2027', 'March 28, 2027', 'April 4, 2027', 'April 9, 2027']);
+    assert.match(made, /RSVP_REMINDER_1 = March 16, 2027\r\nRSVP_REMINDER_2 = March 26, 2027\r\n/);
+    assert.match(made, /YES_REMINDER_1 = March 28, 2027\r\nYES_REMINDER_2 = April 4, 2027\r\n/);
+    assert.doesNotMatch(made, /REMINDER_3/);
+    assert.deepEqual(s.sends.slice(1).map((x) => x.planned), ['March 16, 2027', 'March 26, 2027', 'March 28, 2027', 'April 4, 2027']);
     assert.equal(s.dates.eventDay, 'Sunday, April 11, 2027');
     assert.equal(s.dates.rsvpLastDay, 'March 28, 2027');
   } finally {
@@ -378,15 +379,15 @@ test('the RSVP sheet, connected: the sender gets the replies by itself, and neve
     assert.doesNotMatch(fs.readFileSync(path.join(folder, 'send-log.csv'), 'utf8'), /Chitra Nair,[^\n]*reminder/, 'the guest who had just replied got no reminder');
 
     // ---- the sheet cannot be read: nothing goes out from the older replies, and the page says why
-    s = await api('choose-send', { id: 'rsvp-3' });
-    assert.deepEqual(names(s), ['Dev Menon', 'Esha Pillai', 'Farid Khan', 'Hari Das']);
+    s = await api('choose-send', { id: 'yes-2' }); // planned for yesterday, so it can go today
+    assert.deepEqual(names(s), ['Asha Rao', 'Chitra Nair']);
     const third = s.run.nextBatch.map((p) => p.phone);
     fs.writeFileSync(sheetFile, (TITLES + '\n' + ASHA + BALA + CHITRA).replace('Mobile phone', 'Cell'));
     await rested();
-    await assert.rejects(() => api('send', { phones: third, early: s.send.plannedDay, send: 'rsvp-3' }), /could not get the latest RSVPs from your sheet, and no reminder goes out from older replies\. Your RSVP script could not read the responses sheet/);
+    await assert.rejects(() => api('send', { phones: third, send: 'yes-2' }), /could not get the latest RSVPs from your sheet, and no reminder goes out from older replies\. Your RSVP script could not read the responses sheet/);
     s = await api('state');
     assert.equal(s.run.phase, 'idle');
-    assert.deepEqual([sendOf(s, 'rsvp-3').sent, sendOf(s, 'rsvp-3').waiting], [0, 4], 'nobody was sent the reminder');
+    assert.deepEqual([sendOf(s, 'yes-2').sent, sendOf(s, 'yes-2').waiting], [0, 2], 'nobody was sent the reminder');
     assert.deepEqual([s.replies.sheet.connected, s.replies.sheet.code, s.replies.from, s.replies.loaded], [true, 'sheet', 'sheet', true], 'the older replies are still shown');
     assert.match(s.replies.sheet.error, /Mobile phone/);
     assert.match(s.run.whyNot, /could not get the latest RSVPs/);
@@ -397,8 +398,8 @@ test('the RSVP sheet, connected: the sender gets the replies by itself, and neve
     s = await api('replies', { text: REPLIES + '3/6/2027 8:00:00,Dev Menon,2565550104,Joyfully accepts,2,0,,\n', modified: Date.now() });
     assert.deepEqual([s.replies.from, s.replies.sheet.connected, s.replies.sheet.code], ['file', true, 'sheet']);
     assert.equal(s.run.whyNot, '');
-    assert.deepEqual(names(s), ['Esha Pillai', 'Farid Khan', 'Hari Das'], 'by the downloaded copy, Dev has said yes');
-    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), early: s.send.plannedDay, send: 'rsvp-3' });
+    assert.deepEqual(names(s), ['Asha Rao', 'Chitra Nair', 'Dev Menon'], 'by the downloaded copy, Dev has said yes');
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'yes-2' });
     s = await until((x) => x.run.phase === 'idle', 'the reminder sent from the downloaded copy');
     assert.match(s.run.notice.text, /3 sent/);
     // A downloaded copy from before the trouble began would not have counted.
@@ -559,7 +560,7 @@ test('two guests who RSVP together: one RSVP counts for both, follows its change
     // ---- the RSVP changes: both follow
     sheetHas(ASHA, BALA, reply('3/6/2027 9:00:00', 'Asha Rao', '256-555-0101', false));
     s = await api('sheet-refresh', {});
-    s = await api('choose-send', { id: 'yes-3' });
+    s = await api('choose-send', { id: 'yes-1' });
     assert.deepEqual(names(s), [], 'after the decline, neither gets a reminder');
     assert.equal(s.replies.together[0].words, 'Asha Rao sent it: Declined');
     s = await api('choose-send', { id: 'rsvp-2' });
@@ -568,7 +569,7 @@ test('two guests who RSVP together: one RSVP counts for both, follows its change
     // ---- Esha sends an RSVP of her own: she goes by her own
     sheetHas(ASHA, BALA, reply('3/6/2027 9:00:00', 'Asha Rao', '256-555-0101', false), reply('3/7/2027 9:00:00', 'Esha Pillai', '256-555-0105', true, 1, 0));
     s = await api('sheet-refresh', {});
-    s = await api('choose-send', { id: 'yes-3' });
+    s = await api('choose-send', { id: 'yes-1' });
     assert.deepEqual(names(s), ['Esha Pillai']);
     assert.equal(replyOf(s, 'Esha Pillai'), 'Yes, 1 adult');
     assert.equal(s.replies.together[0].words, 'Each sent an RSVP, so each goes by their own');
@@ -584,7 +585,7 @@ test('two guests who RSVP together: one RSVP counts for both, follows its change
     assert.deepEqual(names(s), ['Chitra Nair', 'Dev Menon'], 'Hari\'s yes counts for Farid, and Asha\'s for Esha again');
     assert.deepEqual(s.replies.noReply.map((g) => g.name).includes('Farid Khan'), true, 'Farid can still be chosen for a reply of his own');
     s = await api('link-reply', { key: '2565550170', phone: farid });
-    s = await api('choose-send', { id: 'yes-3' });
+    s = await api('choose-send', { id: 'yes-1' });
     assert.deepEqual(names(s), ['Asha Rao', 'Esha Pillai', 'Hari Das'], 'Farid goes by the decline that is his own');
     assert.equal(s.replies.together[1].words, 'Each sent an RSVP, so each goes by their own');
     assert.deepEqual(s.replies.counts, { rows: 4, yes: 2, no: 2, unclear: 0, onList: 4, repeated: 0 });
@@ -609,5 +610,217 @@ test('two guests who RSVP together: one RSVP counts for both, follows its change
     assert.deepEqual(s.replies.together.map((p) => [p.a.name, p.b.name]), [['Farid Khan', 'Hari Das']]);
   } finally {
     await sender.stop();
+  }
+});
+
+/*
+ * Her folder as it was on her laptop before her father's changes: the dates file with three
+ * reminders of each kind, and reminder messages saved by the page with the wording of that time.
+ */
+const LINK = 'https://savitha-v.github.io/engagement/';
+const SIGNED = '\n\nWith warm regards,\nMr. & Mrs. Venkatesh\n';
+const WAS = {
+  'rsvp-1':
+    'Dear {name},\n\nWe hope you received our invitation to the Nischitartham (engagement ceremony) of Savitha and Naveen on {event_date}, at 9:00 in the morning, with lunch to follow. It would mean so much to us to have you there.\n\n' +
+    `When you have a moment, please let us know whether you can join us: ${LINK}\n\n` +
+    'We kindly ask for replies by {rsvp_by}. If you have already replied, thank you, and please disregard this note.' +
+    SIGNED,
+  'rsvp-2':
+    'Dear {name},\n\nA gentle reminder about the Nischitartham (engagement ceremony) of Savitha and Naveen on {event_date}. We would love to have you with us, and we are getting ready to plan the seating and lunch.\n\n' +
+    `Could you let us know by {rsvp_by}, whether you can join us? It takes only a minute: ${LINK}\n\n` +
+    'If you have already replied, thank you, and please disregard this note.' +
+    SIGNED,
+  'yes-2':
+    'Dear {name},\n\nThe Nischitartham (engagement ceremony) of Savitha and Naveen is almost here, and we are so looking forward to celebrating with {party}.\n\n' +
+    'We will see you on {event_date}, at 9:00 in the morning. Lunch will follow the ceremony.\n\n' +
+    `The schedule, directions, and travel notes are here: ${LINK}` +
+    SIGNED,
+};
+const SIX_DATES =
+  'EVENT_DAY = April 11, 2027\r\nRSVP_LAST_DAY = March 28, 2027\r\n\r\nYES_REMINDER_1 = March 28, 2027\r\nYES_REMINDER_2 = April 4, 2027\r\nYES_REMINDER_3 = April 9, 2027\r\n\r\n' +
+  'RSVP_REMINDER_1 = March 14, 2027\r\nRSVP_REMINDER_2 = March 21, 2027\r\nRSVP_REMINDER_3 = March 26, 2027\r\n';
+
+test('her folder from before her father\'s changes opens with the new dates and the new wording, and keeps what was hers', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'evite-sender-'));
+  fs.writeFileSync(path.join(folder, 'contacts.csv'), LIST);
+  fs.writeFileSync(path.join(folder, 'reminder-dates.txt'), SIX_DATES);
+  fs.writeFileSync(path.join(folder, 'message-rsvp-1.txt'), WAS['rsvp-1']); // saved by the page, never reworded
+  fs.writeFileSync(path.join(folder, 'message-rsvp-2.txt'), WAS['rsvp-2'].replace(/\n/g, '\r\n'));
+  fs.writeFileSync(path.join(folder, 'message-yes-2.txt'), WAS['yes-2'] + '\n');
+  fs.writeFileSync(path.join(folder, 'message-yes-1.txt'), 'Dear {name},\n\nHer own words for {count}.\n'); // reworded by her
+  fs.writeFileSync(path.join(folder, 'message-yes-3.txt'), 'A message for a reminder that is gone.\n');
+  fs.writeFileSync(path.join(folder, 'settings.json'), JSON.stringify({ batchSize: 10, pictures: { 'rsvp-1': false, 'rsvp-3': false, 'yes-3': true } }));
+  fs.writeFileSync(
+    path.join(folder, 'sender-memory.json'),
+    JSON.stringify({
+      version: 1,
+      events: [
+        { at: '2026-12-22T15:00:00.000Z', phone: '12565550101', name: 'Asha Rao', result: 'sent', detail: '' },
+        { at: '2026-12-29T15:00:00.000Z', send: 'rsvp-1', phone: '12565550101', name: 'Asha Rao', result: 'sent', detail: '' },
+        { at: '2026-12-29T15:05:00.000Z', send: 'yes-3', phone: '12565550101', name: 'Asha Rao', result: 'sent', detail: '' },
+      ],
+    })
+  );
+  const sender = await startSender(folder);
+  const { api, until } = sender;
+  try {
+    let s = await until((x) => x.whatsapp.status === 'ready', 'WhatsApp');
+    assert.equal(s.damaged, '');
+    assert.deepEqual(s.dates.problems, []);
+    assert.deepEqual(s.sends.map((x) => [x.id, x.planned]), [['evite', ''], ['rsvp-1', 'March 16, 2027'], ['rsvp-2', 'March 26, 2027'], ['yes-1', 'March 28, 2027'], ['yes-2', 'April 4, 2027']]);
+    assert.deepEqual(s.sends.slice(1).map((x) => x.note), ['12 days before the last day to RSVP', '2 days before the last day to RSVP', '14 days before the engagement', '7 days before the engagement']);
+    const file = fs.readFileSync(path.join(folder, 'reminder-dates.txt'), 'utf8');
+    assert.match(file, /RSVP_REMINDER_1 = March 16, 2027\r\nRSVP_REMINDER_2 = March 26, 2027\r\n/);
+    assert.doesNotMatch(file, /REMINDER_3|March 14|March 21|April 9/);
+    assert.deepEqual(s.settings.pictures, { 'rsvp-1': false, 'rsvp-2': true, 'yes-1': false, 'yes-2': false }, 'her picture choice for a reminder that stays is kept');
+
+    // ---- the wording: what the sender wrote gives way, what she wrote stays
+    const texts = {};
+    for (const id of ['rsvp-1', 'rsvp-2', 'yes-1', 'yes-2']) {
+      s = await api('choose-send', { id });
+      texts[id] = s.message.text;
+      assert.equal(s.message.own, id === 'yes-1', id);
+    }
+    for (const id of ['rsvp-1', 'rsvp-2']) {
+      assert.match(texts[id], /\n\nKindly take a moment to RSVP here: https:\/\/savitha-v\.github\.io\/engagement\/\n\nWe ask for replies by \{rsvp_by\}\. If you have already replied, thank you, and please disregard this note\.\n\n/, id);
+      assert.equal(fs.existsSync(path.join(folder, `message-${id}.txt`)), false, id);
+    }
+    assert.match(texts['rsvp-2'], /We would love to have you with us, and we are getting ready to finalize the arrangements for the day\./);
+    assert.doesNotMatch(texts['rsvp-1'] + texts['rsvp-2'] + texts['yes-2'], /seating|a couple of days|When you have a moment|Could you let us know/);
+    assert.match(texts['yes-2'], /is almost here, and we cannot wait to see \{party\}\.\n\nPlease join us on \{event_date\}/);
+    assert.match(texts['yes-2'], /\n\nIf anything has changed, please let us know\.\n\nWith warm regards,\nMr\. & Mrs\. Venkatesh\n$/);
+    assert.equal(texts['yes-1'], 'Dear {name},\n\nHer own words for {count}.\n');
+
+    // ---- "Use the wording that came with the sender" puts her version aside
+    s = await api('choose-send', { id: 'yes-1' });
+    s = await api('message-default', { send: 'yes-1' });
+    assert.equal(s.message.own, false);
+    assert.match(s.message.text, /^\*RSVP confirmed\*\n\nDear \{name\},\n\nThank you for your reply\. Your RSVP for \{count\} is confirmed/);
+    assert.equal(fs.existsSync(path.join(folder, 'message-yes-1.txt')), false);
+    assert.equal(fs.readFileSync(path.join(folder, 'message-yes-1.previous.txt'), 'utf8'), 'Dear {name},\n\nHer own words for {count}.\n');
+    s = await api('message', { send: 'yes-1', text: s.message.text + '\nSee you soon.' });
+    assert.equal(s.message.own, true, 'and as soon as she changes a word it is her own again');
+    await assert.rejects(() => api('message-default', { send: 'nonsense' }), /does not know/);
+
+    // ---- what was sent before is still known, under the names it had
+    assert.deepEqual([sendOf(s, 'evite').sent, sendOf(s, 'rsvp-1').sent], [1, 1]);
+    assert.deepEqual(s.record.lines, ['The evite: sent to 1', 'First reminder to RSVP: sent to 1', 'Yes reminder 3: sent to 1']);
+    assert.match(fs.readFileSync(path.join(folder, 'send-log.csv'), 'utf8'), /Asha Rao,\+1 \(256\) 555-0101,Yes reminder 3,Sent,/);
+  } finally {
+    await sender.stop();
+  }
+});
+
+test('start fresh: the log and the memory are emptied after she confirms, and everything else stays', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'evite-sender-'));
+  fs.writeFileSync(path.join(folder, 'reminder-dates.txt'), datesFile());
+  const sheetFile = path.join(folder, 'practice-replies.csv');
+  fs.writeFileSync(sheetFile, TITLES + '\n' + ASHA);
+  const oldLogs = () => (fs.existsSync(path.join(folder, 'old-logs')) ? fs.readdirSync(path.join(folder, 'old-logs')).sort() : []);
+  const TWO = 'Name,Phone\nAsha Rao,(256) 555-0101\nNo WhatsApp,2565550199\n';
+  const sender = await startSender(folder);
+  const { api, until, rested } = sender;
+  try {
+    let s = await until((x) => x.whatsapp.status === 'ready' && x.replies.sheet.practiceLink, 'WhatsApp and the practice sheet');
+    assert.deepEqual(s.record, { events: 0, sentPeople: 0, tests: 0, lines: [], typeFirst: false, words: 'START FRESH' });
+    await assert.rejects(() => api('start-fresh', { events: 0 }), /already empty/);
+
+    // ---- a small test like hers: the evite to two, a reminder, a test message
+    s = await api('list', { text: TWO });
+    await api('sheet-connect', { link: s.replies.sheet.practiceLink });
+    s = await api('pair-add', { a: '12565550101', b: '12565550199' });
+    await api('message', { send: 'evite', text: 'Dear {name},\n\nHer own evite wording.\n' });
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'evite' });
+    s = await until((x) => x.run.phase === 'idle', 'the evite batch');
+    assert.match(s.run.notice.text, /1 sent, 1 not on WhatsApp/);
+    s = await api('choose-send', { id: 'yes-2' });
+    s = await rested();
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'yes-2' });
+    s = await until((x) => x.run.phase === 'idle', 'the reminder');
+    await api('test', { numbers: '256-555-0100' });
+    s = await until((x) => x.run.phase === 'idle' && x.tests.length === 1, 'the test');
+    assert.deepEqual(s.record, {
+      events: s.record.events,
+      sentPeople: 1,
+      tests: 1,
+      // The guest paired with her goes by her yes, so the reminder was tried for that number too.
+      lines: ['The evite: sent to 1, 1 with another result', 'Second reminder for guests who said yes: sent to 1, 1 with another result'],
+      typeFirst: false,
+      words: 'START FRESH',
+    });
+    const logBefore = fs.readFileSync(path.join(folder, 'send-log.csv'), 'utf8');
+    assert.match(logBefore, /Asha Rao,\+1 \(256\) 555-0101,Evite,Sent,/);
+
+    // ---- it clears only what she was shown
+    await assert.rejects(() => api('start-fresh', {}), /log changed while this was on the screen/);
+    await assert.rejects(() => api('start-fresh', { events: s.record.events - 1 }), /log changed while this was on the screen/);
+    assert.deepEqual(oldLogs(), []);
+    const done = await request(sender.port, 'POST', '/api/start-fresh', sender.token, { events: s.record.events });
+    assert.equal(done.status, 200);
+    const kept = JSON.parse(done.text).kept;
+    assert.match(kept, /^old-logs[\\/]\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$/);
+    assert.deepEqual(oldLogs(), [path.basename(kept)]);
+    assert.equal(fs.readFileSync(path.join(folder, kept, 'send-log.csv'), 'utf8'), logBefore, 'the log from before is put away whole');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(folder, kept, 'sender-memory.json'), 'utf8')).events.length, s.record.events);
+
+    s = await api('state');
+    assert.deepEqual(s.record, { events: 0, sentPeople: 0, tests: 0, lines: [], typeFirst: false, words: 'START FRESH' });
+    assert.equal(s.run.notice, null, 'the last result line is gone with what it was about');
+    assert.deepEqual(s.tests, []);
+    assert.deepEqual(s.sends.map((x) => x.sent), [0, 0, 0, 0, 0]);
+    assert.equal(fs.readFileSync(path.join(folder, 'send-log.csv'), 'utf8'), '\uFEFFWhen,Name,Phone,Message,Result,Details\r\n');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'sender-memory.json'), 'utf8')), { version: 1, events: [] });
+    // Everything else is as it was: the list, her wording, the pair, the sheet connection, the dates, WhatsApp.
+    assert.equal(s.list.count, 2);
+    assert.equal(s.whatsapp.status, 'ready');
+    assert.deepEqual([s.replies.sheet.connected, s.replies.loaded, s.replies.counts.yes], [true, true, 1]);
+    assert.equal(s.replies.together.length, 1);
+    assert.deepEqual(s.dates.problems, []);
+    assert.equal(fs.readFileSync(path.join(folder, 'message.txt'), 'utf8'), 'Dear {name},\n\nHer own evite wording.\n');
+    assert.equal(fs.existsSync(path.join(folder, 'rsvp-sheet-link.json')), true);
+    assert.equal(s.send.id, 'yes-2', 'the page stays on what she had chosen');
+    assert.deepEqual(s.people.map((p) => [p.name, p.status]), [['Asha Rao', 'waiting'], ['No WhatsApp', 'waiting']], 'the guest who said yes, and the one paired with her, wait for this reminder again');
+
+    // ---- and the evite goes to both again, as on a first run
+    s = await api('choose-send', { id: 'evite' });
+    assert.deepEqual(s.people.map((p) => [p.name, p.status]), [['Asha Rao', 'waiting'], ['No WhatsApp', 'waiting']]);
+    assert.deepEqual(s.run.nextBatch.map((p) => p.name), ['Asha Rao', 'No WhatsApp']);
+    s = await rested();
+    await api('send', { phones: s.run.nextBatch.map((p) => p.phone), send: 'evite' });
+    s = await until((x) => x.run.phase === 'idle', 'the evite batch after the fresh start');
+    assert.match(s.run.notice.text, /1 sent, 1 not on WhatsApp/);
+    await api('start-fresh', { events: s.record.events });
+    assert.equal(oldLogs().length, 2, 'each fresh start keeps its own copy');
+
+    // ---- after the real send it takes the typed words, and never happens while a batch is going out
+    s = await api('list', { text: LIST });
+    s = await rested();
+    const batch = s.run.nextBatch.map((p) => p.phone);
+    await api('send', { phones: batch, send: 'evite' });
+    await assert.rejects(() => api('start-fresh', { events: 1 }), /Wait until the sender has stopped/);
+    s = await until((x) => x.run.phase === 'idle', 'the full evite batch');
+    assert.match(s.run.notice.text, /7 sent, 1 not on WhatsApp/);
+    assert.deepEqual([s.record.sentPeople, s.record.typeFirst], [7, true]);
+    const n = s.record.events;
+    await assert.rejects(() => api('start-fresh', { events: n }), /Type START FRESH in the box first\. Nothing was cleared\./);
+    await assert.rejects(() => api('start-fresh', { events: n, typed: 'yes' }), /Type START FRESH/);
+    await assert.rejects(() => api('start-fresh', { events: n, typed: 'START' }), /Type START FRESH/);
+    assert.equal((await api('state')).record.events, n, 'nothing was cleared');
+    assert.equal(oldLogs().length, 2);
+    s = await api('start-fresh', { events: n, typed: ' start fresh ' });
+    assert.deepEqual([s.record.events, sendOf(s, 'evite').sent, sendOf(s, 'evite').waiting], [0, 0, 8]);
+    assert.equal(oldLogs().length, 3);
+    assert.match(fs.readFileSync(path.join(folder, 'sender-trouble.txt'), 'utf8'), /Started fresh\. The log and the memory from before are in old-logs/);
+
+    // ---- a sender started afterward knows nothing of the old sends either
+  } finally {
+    await sender.stop();
+  }
+  const again = await startSender(folder);
+  try {
+    const s = await again.until((x) => x.whatsapp.status === 'ready', 'the sender to be back');
+    assert.deepEqual([s.damaged, s.record.events, s.sends[0].sent, s.sends[0].waiting], ['', 0, 0, 8]);
+  } finally {
+    await again.stop();
   }
 });

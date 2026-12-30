@@ -57,13 +57,13 @@ On a Mac or Linux computer, run `npm install` and then `npm start` in this folde
 
 ## Reminders
 
-Step 3 on the page, "What to send", lists the evite and six reminders. Choose
+Step 3 on the page, "What to send", lists the evite and four reminders. Choose
 one, and the message, the test, and the send button below it belong to that one.
 
 | Reminder | Goes to | Starts out |
 | --- | --- | --- |
-| Three reminders to RSVP | Guests the sender sent the evite to, who have not replied | 14, 7, and 2 days before the last day to RSVP |
-| Three reminders for guests who said yes | Guests whose latest reply is yes | 14, 7, and 2 days before the engagement |
+| Two reminders to RSVP | Guests the sender sent the evite to, who have not replied | March 16 and March 26, 2027 (12 and 2 days before the last day to RSVP) |
+| Two reminders for guests who said yes | Guests whose latest reply is yes | March 28 and April 4, 2027 (14 and 7 days before the engagement) |
 
 Guests who declined get no reminders.
 
@@ -109,11 +109,28 @@ after the last day to RSVP, and the others after the engagement.
 **The messages.** Each reminder has its own message, which you can change on
 the page. Besides `{name}`, a reminder can use `{event_date}` and `{rsvp_by}`
 (from the dates file), and a reminder for guests who said yes can use `{party}`
-("you and your 2 guests") and `{count}` ("2 adults and 1 child") from the
-guest's own RSVP. The sender refuses to send a message that still has curly
-brackets it cannot fill in, or a note in square brackets. Reminders to RSVP go
-with the evite picture and the others go as plain messages, unless you change
-that with the checkbox under the message.
+("you" for a guest who is coming alone, "you and your family" for a party of
+two or more) and `{count}` ("2 adults and 1 child") from the guest's own RSVP.
+The sender refuses to send a message that still has curly brackets it cannot
+fill in, or a note in square brackets. Reminders to RSVP go with the evite
+picture and the others go as plain messages, unless you change that with the
+checkbox under the message. Once you have reworded a message, a link under it
+("Use the wording that came with the sender") takes it back; your version is
+put aside in a file ending in `.previous.txt`.
+
+## Start fresh
+
+The card at the bottom of the page empties the log and makes the sender forget
+who was sent the evite and each reminder, so that everyone on the list is
+waiting again. It is for the time before the real send: a new test starts from
+nothing. The log and the memory from before are put away in `old-logs` in the
+sender's folder, one folder for each time. Everything else stays: the list, the
+messages, the dates, the pace, the matches and pairs, the link to WhatsApp, and
+the link to the RSVP sheet.
+
+After a fresh start the sender no longer knows who already has the evite, so
+anyone sent to afterward can get it a second time. Once it has sent to more
+than five people, the page asks for the words START FRESH to be typed first.
 
 ## The sender's folder
 
@@ -132,6 +149,7 @@ that with the checkbox under the message.
 | `message-yes-1.txt` and so on | A reminder's message, once you have changed it. |
 | `send-log.csv` | The log. Rewritten after every result. |
 | `sender-memory.json` | Who has already been sent the evite and each reminder. Do not delete it. |
+| `old-logs/` | The log and the memory from before each "Start fresh". |
 | `settings.json` | The pace settings. |
 | `whatsapp-link/` | The link between this computer and WhatsApp. Never share it. |
 | `sender-trouble.txt` | Technical notes about anything that went wrong. |
@@ -143,7 +161,7 @@ that with the checkbox under the message.
 folder (`Evite sender practice`). Nothing is sent to anyone. Numbers ending in
 99, 98, 97, and 96 act out "not on WhatsApp", "different number", "could not
 check", and "send did not finish". To try a reminder's day ahead of time, start
-practice mode with a pretend date, such as `EVITE_SENDER_TODAY=2027-03-14 npm run practice`.
+practice mode with a pretend date, such as `EVITE_SENDER_TODAY=2027-03-16 npm run practice`.
 
 Practice mode has a stand-in for the RSVP sheet too. Its made-up replies are
 the rows of `practice-replies.csv` in the practice folder, and it answers the

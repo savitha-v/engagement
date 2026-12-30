@@ -82,8 +82,9 @@
   table.sends td { vertical-align: middle; }
   .bubble.plain { max-width: 300px; }
   select { font: inherit; font-size: 14px; max-width: 250px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; color: var(--ink); }
-  ol { margin: 8px 0; padding-left: 22px; }
-  ol li { margin: 4px 0; }
+  ol, ul { margin: 8px 0; padding-left: 22px; }
+  ol li, ul li { margin: 4px 0; }
+  .confirm input[type=text] { width: 170px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -183,6 +184,7 @@
       <div>
         <textarea id="msg" spellcheck="true" aria-label="The message that is sent"></textarea>
         <p class="hint"><span id="msgHelp"></span> It is saved as you type. <span id="msgInfo"></span></p>
+        <p class="hint" id="msgOwn"></p>
         <div id="pictureChoice"></div>
       </div>
       <div>
@@ -222,6 +224,11 @@
     <div class="filters" id="filters"></div>
     <div id="people"></div>
   </section>
+
+  <section class="card">
+    <h2>Start fresh</h2>
+    <div id="fresh"></div>
+  </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -238,6 +245,7 @@
   var S = null;            // the latest state from the sender
   var filter = 'all';
   var confirming = false;
+  var freshAsking = false; // the question before "Start fresh" is on the screen
   var msgDirty = false, msgTimer = null, msgSend = null; // msgSend: whose message the box is showing
   var testTouched = false, paceLoaded = false;
   var connecting = false, wasFailing = false; // the RSVP sheet: a press of Connect under way; whether it could not be reached at the last look
@@ -527,8 +535,9 @@
     setHtml('msgTitle', isEvite() ? 'Your message for the evite' : 'Your message: ' + esc(S.send.title.charAt(0).toLowerCase() + S.send.title.slice(1)));
     var help = 'Write <code>{name}</code> where the person&rsquo;s name should go. Stars around words, as in <code>*RSVP confirmed*</code>, make them bold in WhatsApp.';
     if (!isEvite()) help += ' <code>{event_date}</code> becomes ' + esc(S.dates.eventDay || 'the day of the engagement') + ', and <code>{rsvp_by}</code> becomes ' + esc(S.dates.rsvpLastDay || 'the last day to RSVP') + '.';
-    if (S.send.group === 'yes') help += ' From each guest&rsquo;s own RSVP, <code>{party}</code> becomes words such as &ldquo;you and your 2 guests&rdquo;, and <code>{count}</code> becomes words such as &ldquo;2 adults and 1 child&rdquo;.';
+    if (S.send.group === 'yes') help += ' From each guest&rsquo;s own RSVP, <code>{party}</code> becomes &ldquo;you&rdquo; for a guest who is coming alone and &ldquo;you and your family&rdquo; for a party of two or more, and <code>{count}</code> becomes words such as &ldquo;2 adults and 1 child&rdquo;.';
     setHtml('msgHelp', help);
+    setHtml('msgOwn', !m.own ? '' : 'This is your own wording of this message. <button class="link" data-act="message-default"' + (S.run.phase === 'idle' ? '' : ' disabled') + '>Use the wording that came with the sender</button>');
     setHtml('pictureChoice', isEvite() ? '' : '<label class="check"><input type="checkbox" data-act="picture"' + (S.send.picture ? ' checked' : '') + (S.run.phase === 'idle' ? '' : ' disabled') +
       '> <span>Send the evite picture with this reminder. Without it, the reminder goes as a plain message.</span></label>');
     setHtml('previewFor', 'How it will look' + (m.previewFor ? ' for ' + esc(m.previewFor) : '') + ':');
@@ -670,9 +679,37 @@
     setHtml('people', h);
   }
 
+  // The card at the bottom: empty the log and the memory of who was sent what, for a new test.
+  function renderFresh() {
+    var R = S.record, idle = S.run.phase === 'idle' && !S.run.preparing;
+    var h = '<p>Use this before a new test. It empties the log and makes the sender forget who was sent the evite and each reminder, so that everyone on your list is waiting again.</p>' +
+      '<p class="hint">Everything else stays as it is: your list, your messages, the dates, the pace, the guests you matched or paired, your WhatsApp link, and your RSVP sheet connection. ' +
+      'The log from before is not thrown away. It is put in a folder named old-logs, inside your Evite sender folder. ' +
+      'RSVPs stay in your RSVP sheet, so delete any test RSVPs there yourself.</p>';
+    if (S.damaged) { freshAsking = false; return setHtml('fresh', h + '<p class="bad">This cannot be used while sender-memory.json cannot be read.</p>'); }
+    if (!R.events) { freshAsking = false; return setHtml('fresh', h + '<p><b>The log is empty.</b> Nobody has been sent anything, so there is nothing to clear.</p>'); }
+    var lines = R.lines.slice();
+    if (R.tests) lines.push(R.tests === 1 ? '1 test message' : R.tests + ' test messages');
+    h += '<p>In the log now:</p><ul>' + (lines.length ? lines.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') : '<li>Only people you put back on the list to try again</li>') + '</ul>';
+    if (!idle) freshAsking = false;
+    if (!freshAsking) {
+      h += '<div class="row"><button data-act="fresh-ask"' + (idle ? '' : ' disabled') + '>Start fresh</button>' + (idle ? '' : '<span class="hint">Wait until the sender has stopped.</span>') + '</div>';
+    } else if (R.typeFirst) {
+      h += '<div class="note bad"><b>The sender has sent to ' + people(R.sentPeople) + '.</b> If you start fresh, it forgets all of them, and anyone on your list could then be sent the evite and the reminders a second time. ' +
+        'This button is meant for the time before the real send.</div>' +
+        '<div class="confirm"><label for="freshTyped"><b>To go ahead anyway, type ' + esc(R.words) + ' here:</b></label>' +
+        '<input type="text" id="freshTyped" autocomplete="off" spellcheck="false">' +
+        '<button class="primary" data-act="fresh-yes">Start fresh</button><button data-act="fresh-no">Not now</button></div>';
+    } else {
+      h += '<div class="confirm"><b>Empty the log, and make the sender forget everyone it has sent to?</b>' +
+        '<button class="primary" data-act="fresh-yes">Yes, start fresh</button><button data-act="fresh-no">Not now</button></div>';
+    }
+    setHtml('fresh', h);
+  }
+
   function render() {
     if (!S) return;
-    renderBanner(); renderWa(); renderList(); renderSends(); renderReplies(); renderDates(); renderMessage(); renderTest(); renderSend(); renderPace(); renderPeople(); tick();
+    renderBanner(); renderWa(); renderList(); renderSends(); renderReplies(); renderDates(); renderMessage(); renderTest(); renderSend(); renderPace(); renderPeople(); renderFresh(); tick();
   }
 
   // Countdowns tick on their own, so the buttons around them are not redrawn every second.
@@ -760,6 +797,25 @@
       if (S.send.state === 'future') order.early = S.send.plannedDay; // she said yes to sending before the planned day
       saveMessageNow().then(function () { return act('send', order); }).catch(function () { renderSend(); });
     }
+    else if (a === 'message-default') {
+      if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to replace your wording'; return; }
+      var which = msgSend;
+      // Anything still being typed is saved first, so that it is put away with the rest of her wording.
+      saveMessageNow().catch(function () {}).then(function () { return act('message-default', { send: which }); }).then(function () {
+        if (msgSend === which) { $('msg').value = S.message.text; msgDirty = false; }
+        toast('This message now has the wording that came with the sender.');
+      }, function () {});
+    }
+    else if (a === 'fresh-ask') { freshAsking = true; renderFresh(); if ($('freshTyped')) $('freshTyped').focus(); }
+    else if (a === 'fresh-no') { freshAsking = false; renderFresh(); }
+    else if (a === 'fresh-yes') {
+      var clearing = { events: S.record.events }; // what she was shown
+      if ($('freshTyped')) clearing.typed = $('freshTyped').value;
+      act('start-fresh', clearing).then(function (d) {
+        freshAsking = false; confirming = false; filter = 'all'; render();
+        toast('Started fresh. The log is empty, and everyone on your list is waiting again.' + (d.kept ? ' The log from before is in the folder old-logs.' : ''));
+      }, function () {});
+    }
     else if (a === 'stop') act('stop');
     else if (a === 'save-pace') act('settings', { batchSize: $('batchSize').value, gapMinSec: $('gapMinSec').value, gapMaxSec: $('gapMaxSec').value, breakMinMin: $('breakMinMin').value, breakMaxMin: $('breakMaxMin').value }, 'Pace saved.').then(function () { paceLoaded = false; renderPace(); }, function () {});
     else if (a === 'filter') { filter = b.getAttribute('data-filter'); renderPeople(); }
@@ -795,6 +851,12 @@
     msgTimer = setTimeout(function () { saveMessageNow().catch(function () {}); }, 500);
   });
   $('testNumbers').addEventListener('input', function () { testTouched = true; });
+  // Enter in the box for the words works like the button beside it.
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || ev.target.id !== 'freshTyped') return;
+    var go = document.querySelector('[data-act="fresh-yes"]');
+    if (go) go.click();
+  });
 
   refresh();
   setInterval(refresh, 1000);

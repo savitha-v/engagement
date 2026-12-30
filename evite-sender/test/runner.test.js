@@ -308,7 +308,7 @@ test('a reminder for a guest who said yes: no picture, their own party, and its 
   await idle(t.runner);
   assert.equal(t.wa.sent.length, 2);
   assert.equal(t.wa.sent[0].image, null, 'a reminder for guests who said yes goes without the picture');
-  assert.equal(t.wa.sent[0].caption, 'Dear Asha,\n\nWe cannot wait to see you and your 2 guests on Sunday, April 11, 2027. Your RSVP is for 2 adults and 1 child.');
+  assert.equal(t.wa.sent[0].caption, 'Dear Asha,\n\nWe cannot wait to see you and your family on Sunday, April 11, 2027. Your RSVP is for 2 adults and 1 child.');
   assert.equal(t.wa.sent[1].caption, 'Dear Bala,\n\nWe cannot wait to see you on Sunday, April 11, 2027. Your RSVP is for 1 adult.');
   assert.match(t.runner.notice.text, /2 sent.*Everyone this reminder goes to now has a result/);
 
@@ -379,8 +379,8 @@ test('a test of a reminder: a made-up party for a stranger, the real name for so
   await idle(t.runner);
   assert.deepEqual(t.wa.sent.map((m) => m.caption), [
     'Dear Asha, we cannot wait to see you.',
-    'Dear Bala, we cannot wait to see you and your 2 guests.',
-    'Dear Test, we cannot wait to see you and your 2 guests.',
+    'Dear Bala, we cannot wait to see you and your family.',
+    'Dear Test, we cannot wait to see you and your family.',
   ]);
   assert.equal(t.store.statuses('yes-1').size, 0);
 });

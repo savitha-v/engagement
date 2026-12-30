@@ -1,10 +1,10 @@
 Dear {name},
 
-A gentle reminder about the Nischitartham (engagement ceremony) of Savitha and Naveen on {event_date}. We would love to have you with us, and we are getting ready to plan the seating and lunch.
+A gentle reminder about the Nischitartham (engagement ceremony) of Savitha and Naveen on {event_date}. We would love to have you with us, and we are getting ready to finalize the arrangements for the day.
 
-Could you let us know by {rsvp_by}, whether you can join us? It takes only a minute: https://savitha-v.github.io/engagement/
+Kindly take a moment to RSVP here: https://savitha-v.github.io/engagement/
 
-If you have already replied, thank you, and please disregard this note.
+We ask for replies by {rsvp_by}. If you have already replied, thank you, and please disregard this note.
 
 With warm regards,
 Mr. & Mrs. Venkatesh
